@@ -1,0 +1,299 @@
+name: Import PasarPulse bundle
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    if: >-
+      github.event.issue.number == 1 &&
+      github.actor == 'ElFariss' &&
+      contains(github.event.comment.body, '/import-pasarpulse')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout destination repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download curated PasarPulse project from A100 JupyterHub
+        env:
+          PYTHONUNBUFFERED: '1'
+        run: |
+          python - <<'PY'
+          from __future__ import annotations
+
+          import csv
+          import hashlib
+          import json
+          import os
+          import shutil
+          import urllib.parse
+          import urllib.request
+          from pathlib import Path
+          from urllib.parse import urljoin
+
+          BASE_URL = 'https://node680-ai-hub.ub.ac.id/user/nafisnaufal1426/'
+          TOKEN = '7811122a6b6e4cb0b903aac698287b86'
+          REMOTE_ROOT = 'adit/datathon-semi/pasarpulse_data_pipeline_v6'
+          DEST = Path('/tmp/pasarpulse_bundle')
+          DEST.mkdir(parents=True, exist_ok=True)
+
+          def request_json(endpoint: str):
+              url = urljoin(BASE_URL, endpoint)
+              request = urllib.request.Request(
+                  url,
+                  headers={'Authorization': f'token {TOKEN}'},
+              )
+              with urllib.request.urlopen(request, timeout=180) as response:
+                  return json.loads(response.read())
+
+          def list_dir(remote: str):
+              endpoint = 'api/contents/' + urllib.parse.quote(remote, safe='/')
+              payload = request_json(endpoint)
+              if payload.get('type') != 'directory':
+                  raise RuntimeError(f'Expected directory: {remote}')
+              return payload.get('content') or []
+
+          def download(remote: str, local: Path) -> None:
+              endpoint = 'files/' + urllib.parse.quote(remote, safe='/')
+              url = urljoin(BASE_URL, endpoint)
+              request = urllib.request.Request(
+                  url,
+                  headers={'Authorization': f'token {TOKEN}'},
+              )
+              local.parent.mkdir(parents=True, exist_ok=True)
+              with urllib.request.urlopen(request, timeout=300) as response, local.open('wb') as handle:
+                  shutil.copyfileobj(response, handle, length=1024 * 1024)
+              print(f'{local.relative_to(DEST)} ({local.stat().st_size:,} bytes)')
+
+          def copy_one(remote_rel: str, local_rel: str, required: bool = True) -> None:
+              try:
+                  download(f'{REMOTE_ROOT}/{remote_rel}', DEST / local_rel)
+              except Exception as exc:
+                  if required:
+                      raise
+                  print(f'optional file skipped: {remote_rel}: {type(exc).__name__}: {exc}')
+
+          skip_names = {
+              '.git', '.ipynb_checkpoints', '__pycache__',
+              'predictions.csv', 'panel_features.parquet',
+              'config.yaml', '.env', '.env.local',
+          }
+          allowed_artifact_suffixes = {
+              '.py', '.ipynb', '.md', '.txt', '.csv', '.json', '.yaml', '.yml',
+              '.parquet', '.geojson', '.png', '.jpg', '.jpeg', '.svg', '.pdf',
+              '.html', '.pkl', '.pickle', '.joblib', '.cbm', '.npy', '.npz',
+          }
+
+          def copy_tree(remote_rel: str, local_rel: str, selector) -> None:
+              root_remote = f'{REMOTE_ROOT}/{remote_rel}'.rstrip('/')
+              stack = [(root_remote, Path(local_rel))]
+              while stack:
+                  current_remote, current_local = stack.pop()
+                  try:
+                      entries = list_dir(current_remote)
+                  except Exception as exc:
+                      print(f'optional directory skipped: {current_remote}: {type(exc).__name__}: {exc}')
+                      continue
+                  for entry in entries:
+                      name = entry.get('name', '')
+                      if name in skip_names or name.startswith('.'):
+                          continue
+                      kind = entry.get('type')
+                      remote_path = entry.get('path')
+                      target = DEST / current_local / name
+                      if kind == 'directory':
+                          stack.append((remote_path, current_local / name))
+                      elif kind == 'file':
+                          size = int(entry.get('size') or 0)
+                          relative = str((current_local / name).as_posix())
+                          if selector(relative, name, size):
+                              download(remote_path, target)
+
+          # Primary notebooks and reproducibility entry points.
+          top_files = {
+              'main_data_pipeline.ipynb': 'notebooks/main_data_pipeline.ipynb',
+              'paper_b1_arima_baseline.ipynb': 'notebooks/paper_b1_arima_baseline.ipynb',
+              'paper_b1_arima_baseline_rerun.ipynb': 'notebooks/paper_b1_arima_baseline_rerun.ipynb',
+              'README.md': 'docs/UPSTREAM_README.md',
+              'CHANGELOG.md': 'docs/CHANGELOG.md',
+              'DATA_BUNDLE_STATUS.md': 'docs/DATA_BUNDLE_STATUS.md',
+              'VALIDATION.md': 'docs/VALIDATION.md',
+              'requirements.txt': 'requirements.txt',
+              'config.example.yaml': 'config.example.yaml',
+              'acquire_all_data.py': 'pipeline/acquire_all_data.py',
+              'prepare_public_inputs.py': 'pipeline/prepare_public_inputs.py',
+              'run_pipeline.py': 'pipeline/run_pipeline.py',
+              'TEMP_pasarpulse_optimizer.py': 'models/pasarpulse_optimizer.py',
+              'TEMP_pasarpulse_lgb_fast.py': 'models/pasarpulse_lgb_fast.py',
+              'TEMP_pasarpulse_cat_gpu.py': 'models/pasarpulse_cat_gpu.py',
+              'TEMP_pasarpulse_cat_gpu_v2.py': 'models/pasarpulse_cat_gpu_v2.py',
+              'TEMP_meta_stack_oof.py': 'models/meta_stack_oof.py',
+              'TEMP_analyze_gpu_partial.py': 'models/analyze_gpu_partial.py',
+              'TEMP_pasarpulse_sweep50.py': 'experiments/pasarpulse_architecture_sweep.py',
+              'TEMP_pasarpulse_sweep_runner.py': 'experiments/pasarpulse_sweep_runner.py',
+          }
+          for remote_rel, local_rel in top_files.items():
+              copy_one(remote_rel, local_rel, required=remote_rel in {
+                  'main_data_pipeline.ipynb', 'requirements.txt',
+                  'TEMP_pasarpulse_optimizer.py', 'TEMP_pasarpulse_sweep50.py',
+              })
+
+          # Source code and tests.
+          copy_tree(
+              'src', 'src',
+              lambda rel, name, size: size <= 5_000_000 and Path(name).suffix.lower() in allowed_artifact_suffixes,
+          )
+          copy_tree(
+              'tests', 'tests',
+              lambda rel, name, size: size <= 5_000_000 and Path(name).suffix.lower() in allowed_artifact_suffixes,
+          )
+
+          # Actual modeling data. Large CSV duplicates are intentionally replaced by compact Parquet files.
+          copy_tree(
+              'data/ready', 'data/ready',
+              lambda rel, name, size: size <= 10_000_000 and Path(name).suffix.lower() in {'.parquet', '.json', '.md'},
+          )
+          copy_tree(
+              'data/processed', 'data/processed',
+              lambda rel, name, size: (
+                  size <= 5_000_000
+                  and name != 'price_daily.csv'
+                  and Path(name).suffix.lower() in {'.parquet', '.csv', '.json'}
+              ),
+          )
+          copy_tree(
+              'data/manual', 'data/manual',
+              lambda rel, name, size: size <= 5_000_000 and Path(name).suffix.lower() in allowed_artifact_suffixes,
+          )
+          copy_tree(
+              'data/reference', 'data/reference',
+              lambda rel, name, size: size <= 12_000_000 and Path(name).suffix.lower() in {'.geojson', '.json', '.csv'},
+          )
+
+          # Final sweep tables and compact experiment artifacts. Raw duplicated predictions are excluded.
+          copy_tree(
+              'architecture_sweep_50/results', 'results/architecture_sweep_50',
+              lambda rel, name, size: (
+                  size <= 8_000_000
+                  and name != 'predictions.csv'
+                  and Path(name).suffix.lower() in {'.csv', '.json', '.md'}
+              ),
+          )
+          for remote_rel, local_rel in [
+              ('proposed_model_run', 'results/proposed_model_run'),
+              ('proposed_gpu_run', 'results/proposed_gpu_run'),
+              ('proposed_gpu_v2', 'results/proposed_gpu_v2'),
+              ('reports', 'reports'),
+          ]:
+              copy_tree(
+                  remote_rel, local_rel,
+                  lambda rel, name, size: (
+                      size <= 20_000_000
+                      and name not in skip_names
+                      and Path(name).suffix.lower() in allowed_artifact_suffixes
+                  ),
+              )
+
+          readme = '''# PasarPulse — Datathon RISTEK UI 2026
+
+Reproducible notebook, modeling code, processed data, and compact experiment results for the PasarPulse food-price early-warning project.
+
+## Final validated results
+
+| Forecast horizon | Best all-origin model | MAE | WAPE |
+|---|---|---:|---:|
+| 7 days | Commodity × market CatBoost specialist | Rp3,371.66/kg | 7.27% |
+| 14 days | Commodity × market CatBoost specialist | Rp4,858.38/kg | 10.44% |
+
+The architecture search screened 120 configurations, promoted the strongest candidates through rolling-origin development folds, and evaluated final models on later holdout origins. The repository excludes duplicate checkpoint predictions and very large raw-source copies.
+
+## Repository layout
+
+- `notebooks/` — data-pipeline and ARIMA baseline notebooks.
+- `pipeline/` and `src/` — acquisition, validation, and feature-building code.
+- `models/` — LightGBM, CatBoost, optimization, and stacking implementations.
+- `experiments/` — the 120-configuration A100 architecture sweep.
+- `data/ready/` — compact model-ready Parquet datasets.
+- `data/processed/` — processed price, production, calendar, and audit tables.
+- `data/reference/` — geographic reference layers.
+- `results/` — compact evaluation tables and final model summaries.
+- `reports/` — generated analyses and figures small enough for Git.
+
+## Running locally
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+python pipeline/run_pipeline.py
+```
+
+The raw SP2KP workbooks and redundant CSV exports are not committed because they exceed several hundred megabytes. Use `pipeline/acquire_all_data.py` and the documentation under `docs/` to regenerate them.
+'''
+          (DEST / 'README.md').write_text(readme, encoding='utf-8')
+
+          data_readme = '''# Data bundle
+
+This repository includes the compact data required for modeling:
+
+- model-ready datasets in Parquet format;
+- processed daily prices and audit tables;
+- annual production and calendar features;
+- geographic reference files;
+- manually curated calendar events.
+
+Large raw SP2KP Excel files, raw PIHPS snapshots, and duplicate CSV exports are intentionally omitted. They can be regenerated using the acquisition pipeline. This keeps the Git repository practical while preserving direct model reproducibility.
+'''
+          (DEST / 'data' / 'README.md').parent.mkdir(parents=True, exist_ok=True)
+          (DEST / 'data' / 'README.md').write_text(data_readme, encoding='utf-8')
+
+          gitignore = '''.venv/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.env
+config.yaml
+logs/
+data/raw/
+data/ready/*.csv
+data/processed/price_daily.csv
+architecture_sweep_50/python_packages/
+architecture_sweep_50/sweep.log
+**/predictions.csv
+'''
+          (DEST / '.gitignore').write_text(gitignore, encoding='utf-8')
+
+          manifest_rows = []
+          for path in sorted(p for p in DEST.rglob('*') if p.is_file()):
+              digest = hashlib.sha256(path.read_bytes()).hexdigest()
+              manifest_rows.append((str(path.relative_to(DEST)), path.stat().st_size, digest))
+          with (DEST / 'DATA_MANIFEST.csv').open('w', newline='', encoding='utf-8') as handle:
+              writer = csv.writer(handle)
+              writer.writerow(['path', 'size_bytes', 'sha256'])
+              writer.writerows(manifest_rows)
+
+          total = sum(path.stat().st_size for path in DEST.rglob('*') if path.is_file())
+          print(f'Prepared {len(manifest_rows)} files, {total / 1_000_000:.2f} MB')
+          PY
+
+      - name: Replace bootstrap history with clean imported repository
+        run: |
+          set -euo pipefail
+          git config user.name 'ElFariss'
+          git config user.email '194391759+ElFariss@users.noreply.github.com'
+          git checkout --orphan imported-main
+          git rm -rf . || true
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -a /tmp/pasarpulse_bundle/. .
+          git add --all
+          git commit -m 'Import PasarPulse notebooks, processed data, models, and results'
+          git branch -M main
+          git push --force origin main

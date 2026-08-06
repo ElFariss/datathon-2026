@@ -1,26 +1,26 @@
 name: One-time PasarPulse import
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/import-pasarpulse.yml'
-      - '.import-pasarpulse-trigger'
+  pull_request_target:
+    types: [opened, synchronize, reopened]
 
 permissions:
   contents: write
+  pull-requests: write
 
 jobs:
   import:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'import-pasarpulse'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Checkout bootstrap repository
+      - name: Checkout destination repository
         uses: actions/checkout@v4
         with:
+          ref: main
           fetch-depth: 0
 
-      - name: Download executed PasarPulse bundle
+      - name: Download and validate executed PasarPulse bundle
         run: |
           set -euo pipefail
           mkdir -p /tmp/pasarpulse-import
@@ -38,6 +38,7 @@ jobs:
           python - <<'PY'
           import json
           from pathlib import Path
+
           path = Path('/tmp/final-repo/notebooks/PasarPulse_A100_Research_Notebook.ipynb')
           notebook = json.loads(path.read_text(encoding='utf-8'))
           code = [cell for cell in notebook.get('cells', []) if cell.get('cell_type') == 'code']
@@ -48,12 +49,18 @@ jobs:
               for output in cell.get('outputs', [])
               if output.get('output_type') == 'error'
           ]
-          print({'cells': len(notebook.get('cells', [])), 'code_cells': len(code), 'executed': len(executed), 'errors': errors})
+          print({
+              'notebook_bytes': path.stat().st_size,
+              'cells': len(notebook.get('cells', [])),
+              'code_cells': len(code),
+              'executed_code_cells': len(executed),
+              'errors': errors,
+          })
           if len(executed) != len(code) or errors:
               raise SystemExit('Notebook is not fully executed and clean')
           PY
 
-      - name: Publish clean repository
+      - name: Publish clean repository to main
         run: |
           set -euo pipefail
           git config user.name 'ElFariss'

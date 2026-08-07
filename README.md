@@ -17,6 +17,23 @@ The compact finalist source is also checked in at
 `experiments/pasarpulse_notebook_finalist.py`; its implementation is expanded into
 the visible model subsections when the notebook is built.
 
+## Data and model archive
+
+The repository includes the complete reproducibility archive used by the A100
+runs:
+
+- `data/`: raw PIHPS/SP2KP/BPS inputs, processed price/calendar/production
+  tables, ready model panels, and GeoJSON reference layers.
+- `reports/` and `results/`: baseline, architecture-search, specialist,
+  meta-router, OOF, feature-importance, and holdout artifacts.
+- `models/`, `experiments/`, `pipeline/`, and `src/`: model and acquisition
+  source code.
+- `model_runs/`: full parent-run outputs and architecture-sweep artifacts.
+
+The two large ready-panel CSVs and the 75 MB model feature panel use Git LFS.
+Credentials, virtual environments, caches, and temporary process files are
+not included.
+
 ## Experiment summary
 
 - 120 architecture configurations screened

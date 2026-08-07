@@ -6,7 +6,16 @@ PasarPulse is an uncertainty-aware early-warning system for high-value horticult
 
 - `notebooks/PasarPulse_A100_Research_Notebook.ipynb`
 
-The notebook is executed and follows the requested research structure from title page through references. It presents validated outputs from the completed NVIDIA A100 architecture search.
+The notebook is executed and follows the research-paper structure from title page
+through references. Its model section includes the actual feature construction,
+chronological split logic, LightGBM and CatBoost training functions, seven-origin
+finalist execution, fold metrics, explainability checks, and deployment-shaped
+export. The larger 120-configuration search is reported from its saved A100
+artifacts.
+
+The compact finalist source is also checked in at
+`experiments/pasarpulse_notebook_finalist.py`; it is embedded into the notebook
+model cell when the notebook is built.
 
 ## Experiment summary
 
@@ -20,12 +29,24 @@ The notebook is executed and follows the requested research structure from title
 
 | Model | Horizon | MAE | WAPE |
 |---|---:|---:|---:|
+| ARIMA reference | 7 days | Rp3,731.69/kg | — |
+| Raw CatBoost GPU log-ratio | 7 days | Rp3,581.00/kg | — |
+| Leakage-safe commodity × market grid blend | 7 days | Rp3,454.11/kg | — |
 | LightGBM log-ratio | 7 days | Rp3,275.46/kg | — |
 | CatBoost commodity × market specialist | 7 days | Rp3,371.66/kg | 7.27% |
 | CatBoost commodity × market specialist | 14 days | Rp4,858.38/kg | 10.44% |
+| Prior-fold-only soft-error meta blend | 7 days | Rp3,495.79/kg | — |
+| Prior-fold-only error router | 14 days | Rp4,952.64/kg | — |
 | Best late-origin ensemble | 7 days | Rp3,642.35/kg | — |
 | Best late-origin ensemble | 14 days | Rp5,004.57/kg | — |
 
+The executed compact finalist check in the notebook produced LightGBM log-ratio
+MAE Rp3,638.02/kg at 7 days and Rp5,464.92/kg at 14 days over the same seven
+origins. These values are a reproducibility check for the visible training loop,
+not a replacement for the stronger saved A100 architecture-search scores above.
+
 ## Scope
 
-The 120-model sweep ran as GPU Python jobs on an NVIDIA A100. The notebook is the executed research and reporting layer; it does not falsely claim to retrain every configuration interactively.
+The 120-model sweep and the finalist retraining ran as GPU Python jobs on an
+NVIDIA A100. The notebook does not falsely claim to retrain every search
+configuration interactively; it does show and execute the finalist training loop.

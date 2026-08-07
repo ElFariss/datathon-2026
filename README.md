@@ -14,8 +14,8 @@ export. The larger 120-configuration search is reported from its saved A100
 artifacts.
 
 The compact finalist source is also checked in at
-`experiments/pasarpulse_notebook_finalist.py`; it is embedded into the notebook
-model cell when the notebook is built.
+`experiments/pasarpulse_notebook_finalist.py`; its implementation is expanded into
+the visible model subsections when the notebook is built.
 
 ## Experiment summary
 
@@ -42,8 +42,10 @@ model cell when the notebook is built.
 
 The executed compact finalist check in the notebook produced LightGBM log-ratio
 MAE Rp3,638.02/kg at 7 days and Rp5,464.92/kg at 14 days over the same seven
-origins. These values are a reproducibility check for the visible training loop,
-not a replacement for the stronger saved A100 architecture-search scores above.
+origins. The notebook also reports the visible CatBoost and inverse-MAE blend
+outputs in `results/finalist_pooled_metrics.csv`. These values are a
+reproducibility check for the visible training loop, not a replacement for the
+stronger saved A100 architecture-search scores above.
 
 ## Scope
 

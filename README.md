@@ -72,3 +72,24 @@ stronger saved A100 architecture-search scores above.
 The 120-model sweep and the finalist retraining ran as GPU Python jobs on an
 NVIDIA A100. The notebook does not falsely claim to retrain every search
 configuration interactively; it does show and execute the finalist training loop.
+
+## Operational semifinal demo
+
+The repository also contains the deployable PasarPulse product layer: a Next.js
+command center backed by FastAPI and read-only local replay artifacts. It does
+not train at runtime or call upstream data APIs.
+
+```bash
+docker compose up --build
+```
+
+Then open `http://localhost:3000`. The default mode is `HISTORICAL REPLAY` over
+the seven leakage-safe origins in `demo_data/`. Set `PASARPULSE_LLM_API_KEY` in
+a local, uncommitted `.env` only if Gemini Copilot is desired; without it, the
+application uses deterministic evidence mode.
+
+The product intentionally reports unavailable scientific outputs as unavailable:
+the current finalist artifact has no shock probabilities, propagation scores,
+attribution values, or uncertainty intervals. See `README_DEPLOYMENT.md`,
+`docs/IMPLEMENTATION_AUDIT.md`, and `docs/DEMO_SCRIPT.md` for deployment,
+artifact truth, and the semifinal story.

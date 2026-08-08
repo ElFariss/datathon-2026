@@ -1,0 +1,17 @@
+"use client";
+
+import { Settings2 } from "lucide-react";
+import type { Metadata } from "@/lib/types";
+import { useDashboardStore } from "@/stores/dashboard";
+
+export function FilterBar({ metadata }: { metadata: Metadata }) {
+  const state = useDashboardStore();
+  return <div className="flex flex-wrap items-end gap-2 rounded-2xl border border-line/80 bg-panel/70 p-3">
+    <label className="min-w-[145px] flex-1 text-[10px] font-semibold uppercase tracking-[.12em] text-slate-500">Commodity<select value={state.commodity} onChange={(event) => state.set({ commodity: event.target.value })} className="mt-1 block w-full rounded-lg border border-line bg-ink px-3 py-2 text-xs font-medium normal-case tracking-normal text-slate-100 outline-none focus:border-cyanpulse/60">{metadata.commodities.map((item) => <option key={item.code} value={item.code}>{item.name}</option>)}</select></label>
+    <label className="min-w-[125px] flex-1 text-[10px] font-semibold uppercase tracking-[.12em] text-slate-500">Market level<select value={state.marketLevel} onChange={(event) => state.set({ marketLevel: event.target.value })} className="mt-1 block w-full rounded-lg border border-line bg-ink px-3 py-2 text-xs font-medium normal-case tracking-normal text-slate-100 outline-none focus:border-cyanpulse/60">{metadata.market_levels.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
+    <label className="min-w-[95px] flex-1 text-[10px] font-semibold uppercase tracking-[.12em] text-slate-500">Horizon<select value={state.horizon} onChange={(event) => state.set({ horizon: Number(event.target.value) })} className="mt-1 block w-full rounded-lg border border-line bg-ink px-3 py-2 text-xs font-medium normal-case tracking-normal text-slate-100 outline-none focus:border-cyanpulse/60">{metadata.horizons.map((item) => <option key={item} value={item}>{item} days</option>)}</select></label>
+    <label className="min-w-[145px] flex-[1.4] text-[10px] font-semibold uppercase tracking-[.12em] text-slate-500">Forecast origin<select value={state.origin || metadata.latest_origin || ""} onChange={(event) => state.set({ origin: event.target.value })} className="mt-1 block w-full rounded-lg border border-line bg-ink px-3 py-2 text-xs font-medium normal-case tracking-normal text-slate-100 outline-none focus:border-cyanpulse/60">{metadata.forecast_origins.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
+    <label className="min-w-[145px] flex-1 text-[10px] font-semibold uppercase tracking-[.12em] text-slate-500">Map layer<select value={state.layer} onChange={(event) => state.set({ layer: event.target.value })} className="mt-1 block w-full rounded-lg border border-line bg-ink px-3 py-2 text-xs font-medium normal-case tracking-normal text-slate-100 outline-none focus:border-cyanpulse/60"><option value="risk">Projected price-shock risk</option><option value="change">Projected change %</option><option value="evidence">Evidence availability</option><option value="freshness" disabled>Data freshness (unavailable)</option><option value="propagation" disabled>Propagation (unavailable)</option></select></label>
+    <div className="flex h-[38px] items-center gap-2 rounded-lg border border-line px-3 text-xs text-slate-400"><Settings2 size={14} className="text-cyanpulse" /><span className="hidden xl:inline">Risk thresholds are configurable product rules</span><span className="xl:hidden">Rules</span></div>
+  </div>;
+}

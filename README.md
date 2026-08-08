@@ -28,6 +28,9 @@ runs:
   meta-router, OOF, feature-importance, and holdout artifacts.
 - `models/`, `experiments/`, `pipeline/`, and `src/`: model and acquisition
   source code.
+- `models/weights/`: deployable full-data LightGBM boosters for the winning
+  seven-day and fourteen-day log-ratio experts, with their feature and
+  categorical-mapping manifest.
 - `model_runs/`: full parent-run outputs and architecture-sweep artifacts.
 
 The two large ready-panel CSVs and the 75 MB model feature panel use Git LFS.

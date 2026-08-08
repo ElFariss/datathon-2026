@@ -3,3 +3,9 @@ __pycache__/
 .ipynb_checkpoints/
 *.part
 *.pid
+app/frontend/node_modules/
+app/frontend/.next/
+app/frontend/tsconfig.tsbuildinfo
+.env
+.env.*
+!.env.example

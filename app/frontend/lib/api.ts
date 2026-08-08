@@ -1,0 +1,15 @@
+import type { Alert, Benchmark, CopilotResult, Evidence, Forecast, GeoJson, Metadata } from "./types";
+
+const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/$/, "");
+async function get<T>(path: string): Promise<T> { const response = await fetch(`${API_URL}${path}`, { cache: "no-store" }); if (!response.ok) throw new Error(await response.text() || `API error ${response.status}`); return response.json() as Promise<T>; }
+function query(params: Record<string, string | number | undefined | null>) { const search = new URLSearchParams(); Object.entries(params).forEach(([key, value]) => { if (value !== undefined && value !== null && value !== "") search.set(key, String(value)); }); return search.toString(); }
+export const api = {
+  metadata: () => get<Metadata>("/metadata"),
+  forecasts: (params: Record<string, string | number | undefined | null> = {}) => get<Forecast[]>(`/forecasts?${query(params)}`),
+  forecast: (id: string, reveal = false) => get<Forecast>(`/forecasts/${encodeURIComponent(id)}?reveal=${reveal ? "true" : "false"}`),
+  alerts: (params: Record<string, string | number | undefined | null> = {}) => get<Alert[]>(`/alerts?${query(params)}`),
+  provinces: (params: Record<string, string | number | undefined | null> = {}) => get<GeoJson>(`/provinces?${query(params)}`),
+  evidence: (id: string) => get<Evidence>(`/evidence/${encodeURIComponent(id)}`),
+  benchmarks: () => get<{ rows: Benchmark[]; headline_rows: Benchmark[]; excluded_rows: Benchmark[]; note: string }>("/benchmarks"),
+  copilot: async (message: string, context: unknown) => { const response = await fetch(`${API_URL}/copilot/query`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message, context }) }); if (!response.ok) throw new Error(await response.text() || `API error ${response.status}`); return response.json() as Promise<CopilotResult>; },
+};

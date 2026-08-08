@@ -1,0 +1,85 @@
+{
+  "schema_version": "pasarpulse-demo-v1",
+  "created_at": "2026-08-08T16:19:52.288116+00:00",
+  "source_path": "/home/parasite/Project/Competition/datathon-ristek-ui-2026/datathon-2026/model_runs/proposed_model_run/results/oof_predictions.csv",
+  "source_sha256": "735f7c71886633e164153c93f0d87bc8550ef17656348336b901c710d6050855",
+  "source_model": "expert_lgb_logratio",
+  "rows": 3891,
+  "series": 280,
+  "province_codes": [
+    "11",
+    "12",
+    "13",
+    "14",
+    "15",
+    "16",
+    "17",
+    "18",
+    "19",
+    "21",
+    "31",
+    "32",
+    "33",
+    "34",
+    "35",
+    "36",
+    "51",
+    "52",
+    "53",
+    "61",
+    "62",
+    "63",
+    "64",
+    "65",
+    "71",
+    "72",
+    "73",
+    "74",
+    "75",
+    "76",
+    "81",
+    "82",
+    "91",
+    "94"
+  ],
+  "forecast_origins": [
+    "2026-02-02",
+    "2026-03-02",
+    "2026-03-30",
+    "2026-04-27",
+    "2026-05-25",
+    "2026-06-22",
+    "2026-07-17"
+  ],
+  "commodities": [
+    "BM",
+    "CMK",
+    "CRM"
+  ],
+  "market_levels": [
+    "producer",
+    "retail",
+    "wholesale"
+  ],
+  "horizons": [
+    7,
+    14
+  ],
+  "models": [
+    "expert_lgb_logratio"
+  ],
+  "model_version": "expert_lgb_logratio-final-fit",
+  "data_version": "PIHPS:59f60e4e3bcfd665",
+  "feature_version": "157-feature-order",
+  "git_revision_at_build": "1e7e3ba",
+  "warning_rule": {
+    "watch": 5.0,
+    "elevated": 10.0,
+    "high": 15.0,
+    "note": "Product warning thresholds, not model probabilities or regulatory thresholds."
+  },
+  "forecast_sha256": "4c6e73c1378a1c4058139082686e945c161f202dd7bb7841561a03ca4f6f4c42",
+  "evidence_path": "/home/parasite/Project/Competition/datathon-ristek-ui-2026/datathon-2026/demo_data/evidence/evidence_snapshot.json",
+  "geography_path": "/home/parasite/Project/Competition/datathon-ristek-ui-2026/datathon-2026/demo_data/geography/indonesia_provinces.geojson",
+  "actual_values": "target_price is evaluation-only and excluded from warnings, ranking, and Copilot context."
+}

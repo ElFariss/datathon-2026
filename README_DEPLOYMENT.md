@@ -1,0 +1,74 @@
+# PasarPulse deployment
+
+PasarPulse is an offline-first national food-price early-warning intelligence
+platform. The browser is a Next.js application; the API is FastAPI; both load
+the prepared `demo_data/` snapshot. Runtime never trains a model and does not
+call PIHPS, BPS, weather, satellite, or map-tile APIs.
+
+## Local development
+
+```bash
+python -m venv .venv-pasarpulse
+. .venv-pasarpulse/bin/activate
+pip install -r requirements-demo.txt
+PYTHONPATH=. uvicorn app.backend.main:app --reload --port 8000
+```
+
+In another terminal:
+
+```bash
+cd app/frontend
+npm install
+NEXT_PUBLIC_API_URL=http://localhost:8000 npm run dev
+```
+
+Open <http://localhost:3000>. The API OpenAPI page is at
+<http://localhost:8000/docs>.
+
+The Docker backend uses the smaller `requirements-runtime.txt`; PyArrow,
+DuckDB, and pytest remain available in `requirements-demo.txt` for local
+artifact work and tests but are not needed by the replay-serving process.
+
+## Docker
+
+```bash
+docker compose up --build
+```
+
+Open <http://localhost:3000>. The only optional secret is
+`PASARPULSE_LLM_API_KEY`; pass it through the shell or a local untracked `.env`
+file. Never put it in a Dockerfile, source file, notebook, or GitHub Actions
+variable committed to the repository.
+
+Without the key, Copilot shows **Deterministic evidence mode** and the complete
+product remains usable. When configured, the backend sends only structured
+forecast/evidence context to `gemini-3.5-flash-lite`, requests high thinking,
+requires JSON output, and validates the returned numbers, evidence IDs, and
+dashboard actions before showing it.
+
+## Rebuilding artifacts
+
+The committed replay snapshot is built from the real saved OOF artifact:
+
+```bash
+PYTHONPATH=. python scripts/build_replay_snapshot.py
+PYTHONPATH=. python scripts/validate_demo_artifacts.py
+```
+
+The source model is `expert_lgb_logratio` from
+`model_runs/proposed_model_run/results/oof_predictions.csv`. Later realized
+`target_price` values are retained only for the replay reveal and evaluation;
+the builder and API recompute warnings from `current_price` and
+`predicted_price` only.
+
+## Environment variables
+
+See [.env.example](.env.example). Useful paths are
+`PASARPULSE_FORECAST_PATH`, `PASARPULSE_EVIDENCE_PATH`,
+`PASARPULSE_GEOGRAPHY_PATH`, and `PASARPULSE_MODE=auto|historical_replay|inference_snapshot|benchmark_only`.
+
+## Deployment architecture
+
+See [docs/DEPLOYMENT_ARCHITECTURE.md](docs/DEPLOYMENT_ARCHITECTURE.md),
+[docs/DATA_CONTRACT.md](docs/DATA_CONTRACT.md), and
+[docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md).

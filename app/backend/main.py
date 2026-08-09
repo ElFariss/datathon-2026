@@ -9,7 +9,7 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
 from .config import APP_NAME, APP_SUBTITLE, LLM_API_KEY, REPO_ROOT, THRESHOLDS
-from .reasoning.service import CopilotService
+from .reasoning.service import CopilotError, CopilotService
 from .schemas import (
     AlertRecord,
     CopilotQuery,
@@ -89,7 +89,12 @@ def health() -> HealthResponse:
         forecast_artifact=HealthComponent(status=forecast_status, path=str(store.forecast_path), detail=forecast_detail),
         evidence_artifact=HealthComponent(status=evidence_status, path=str(store.evidence_path), detail="Structured availability/freshness evidence" if evidence_status == "healthy" else "Evidence artifact unavailable"),
         geography=HealthComponent(status=geo["status"], path=geo["path"], detail=geo["detail"]),
-        reasoning_service=HealthComponent(status="healthy" if not LLM_API_KEY else "healthy", detail="Gemini structured mode configured; deterministic fallback remains enabled." if LLM_API_KEY else "Deterministic evidence mode; no LLM key configured."),
+        reasoning_service=HealthComponent(
+            status="healthy" if LLM_API_KEY else "disabled",
+            detail="Gemini structured mode configured; no answer fallback is enabled."
+            if LLM_API_KEY
+            else "Gemini key not configured; Copilot requests return an explicit configuration error.",
+        ),
     )
 
 
@@ -213,4 +218,7 @@ def propagation(forecast_id: str) -> dict[str, Any]:
 
 @app.post("/copilot/query", response_model=CopilotResponse)
 def copilot_query(query: CopilotQuery) -> CopilotResponse:
-    return copilot.answer(query.message, query.context)
+    try:
+        return copilot.answer(query.message, query.context)
+    except CopilotError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc

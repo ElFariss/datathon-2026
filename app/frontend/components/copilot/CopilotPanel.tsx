@@ -114,7 +114,7 @@ export function CopilotPanel({ forecast, standalone = false }: { forecast?: Fore
             {item.mode && <div className="mt-2 text-[10px] uppercase tracking-[.1em] text-slate-400">{item.mode}</div>}
           </div>
         ))}
-        {mutation.isError && <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">I cannot provide a verified answer from the currently loaded PasarPulse evidence.</div>}
+        {mutation.isError && <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700"><div className="font-semibold">Copilot request failed.</div><div className="mt-1">{mutation.error instanceof Error ? mutation.error.message : "No grounded answer was returned."}</div><div className="mt-2 text-xs text-red-600">No fallback answer was generated.</div></div>}
         {mutation.isPending && <div className="flex items-center gap-2 text-sm text-slate-500"><Loader2 size={14} className="animate-spin" /> Checking structured evidence…</div>}
       </div>
 

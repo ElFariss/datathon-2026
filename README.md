@@ -107,8 +107,9 @@ docker compose up --build
 
 Then open `http://localhost:3000`. The default mode is `HISTORICAL REPLAY` over
 the seven leakage-safe origins in `demo_data/`. Set `PASARPULSE_LLM_API_KEY` in
-a local, uncommitted `.env` only if Gemini Copilot is desired; without it, the
-application uses deterministic evidence mode.
+a local, uncommitted `.env` to enable Gemini Copilot. Without it, the product
+remains usable but Copilot returns an explicit configuration error; no canned
+answer is generated.
 
 The product intentionally reports unavailable scientific outputs as unavailable:
 the current finalist artifact has no shock probabilities, propagation scores,

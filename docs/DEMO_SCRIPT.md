@@ -36,8 +36,8 @@ regulatory command.
 
 Ask “Why is this province elevated?” then “Compare with Jawa Tengah.” The
 response is grounded in the selected JSON evidence and may update approved
-dashboard controls. If the Gemini key is absent, the exact same workflow uses
-deterministic evidence mode.
+dashboard controls. If the Gemini key is absent, the UI explicitly reports
+Copilot unavailable rather than presenting a generated fallback answer.
 
 ## 2:25 — Research credibility
 

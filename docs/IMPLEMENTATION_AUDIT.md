@@ -108,7 +108,7 @@ truth table above remain the deployment contract.
 
 The Gemini API key supplied during development is not stored in this repository
 or in Docker images. Copilot reads `PASARPULSE_LLM_API_KEY` at runtime and
-falls back to deterministic evidence mode when the variable is absent. In
+returns an explicit configuration error when the variable is absent. In
 replay mode, `target_price` and historical error are retained only for the
 explicit reveal/evaluation panel; forecast severity, ranking, evidence
 summary, and Copilot context are built without them.

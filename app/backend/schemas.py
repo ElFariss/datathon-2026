@@ -137,7 +137,7 @@ class CopilotResponse(BaseModel):
     actions: list[AnalystAction] = Field(default_factory=list)
     dashboard_actions: list[DashboardAction] = Field(default_factory=list)
     abstained: bool = False
-    mode: str = "Deterministic evidence mode"
+    mode: str = "Gemini structured evidence mode"
     validation_note: Optional[str] = None
 
 

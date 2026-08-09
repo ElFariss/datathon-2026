@@ -135,7 +135,7 @@ artifact, not the full proposed model:
 - configurable product warning rules at 5%, 10%, and 15%;
 - 38-province geometry with explicit insufficient-evidence coverage;
 - historical replay with realized prices kept evaluation-only; and
-- deterministic or validated Gemini Copilot interpretation.
+- validated Gemini Copilot interpretation; unavailable when the API key is absent.
 
 The product snapshot is built from the national, leakage-gated contextual
 ablation around those executable tree models. This is not a claim that the

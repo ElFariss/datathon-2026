@@ -12,7 +12,7 @@ FastAPI / read-only artifact API
   ├── snapshot repository (CSV/JSON/GeoJSON)
   ├── warning and leakage guards
   ├── benchmark loader
-  └── deterministic or optional Gemini reasoning
+  └── Gemini reasoning with explicit error states
 ```
 
 Training stays offline in the research workspace. Docker includes only the
@@ -29,4 +29,5 @@ The optional Copilot adapter uses the Gemini API model configured by
 `PASARPULSE_LLM_MODEL` (default `gemini-3.5-flash-lite`) and keeps the key in
 `PASARPULSE_LLM_API_KEY` only. The response must satisfy a JSON schema and then
 passes evidence-ID, numerical-fidelity, and dashboard-action validation. Any
-failure falls back to deterministic evidence mode.
+failure is surfaced as an explicit Copilot error; no deterministic answer path
+is enabled.

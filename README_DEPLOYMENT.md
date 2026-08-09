@@ -46,11 +46,13 @@ Open <http://localhost:3000>. The only optional secret is
 file. Never put it in a Dockerfile, source file, notebook, or GitHub Actions
 variable committed to the repository.
 
-Without the key, Copilot shows **Deterministic evidence mode** and the complete
-product remains usable. When configured, the backend sends only structured
-forecast/evidence context to `gemini-3.5-flash-lite`, requests high thinking,
-requires JSON output, and validates the returned numbers, evidence IDs, and
-dashboard actions before showing it.
+Without the key, the complete product remains usable but Copilot returns an
+explicit configuration error; no canned answer is generated. When configured,
+the backend sends only structured forecast/evidence context to
+`gemini-3.5-flash-lite`, requests high thinking, requires JSON output, and
+validates the returned numbers, evidence IDs, and dashboard actions before
+showing it. Provider failures and validation failures are surfaced as errors,
+not replaced with an answer.
 
 ## Rebuilding artifacts
 

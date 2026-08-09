@@ -20,9 +20,11 @@ services:
       context: .
       dockerfile: docker/frontend.Dockerfile
       args:
-        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-/api}
+        PASARPULSE_INTERNAL_API_URL: ${PASARPULSE_INTERNAL_API_URL:-http://backend:8000}
     environment:
-      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-/api}
+      PASARPULSE_INTERNAL_API_URL: ${PASARPULSE_INTERNAL_API_URL:-http://backend:8000}
     depends_on:
       backend:
         condition: service_healthy

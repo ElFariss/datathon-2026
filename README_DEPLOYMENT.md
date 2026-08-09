@@ -19,11 +19,17 @@ In another terminal:
 ```bash
 cd app/frontend
 npm install
-NEXT_PUBLIC_API_URL=http://localhost:8000 npm run dev
+PASARPULSE_INTERNAL_API_URL=http://localhost:8000 npm run dev
 ```
 
 Open <http://localhost:3000>. The API OpenAPI page is at
 <http://localhost:8000/docs>.
+
+The browser uses the same-origin `/api` path. Next.js proxies it to FastAPI,
+so opening the dashboard through a WireGuard address does not make the browser
+try to reach its own `localhost:8000`. Docker defaults to the internal service
+name `http://backend:8000`; the local development command above points the
+Next.js proxy at a host-run FastAPI process.
 
 The Docker backend uses the smaller `requirements-runtime.txt`; PyArrow,
 DuckDB, and pytest remain available in `requirements-demo.txt` for local

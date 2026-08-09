@@ -56,6 +56,12 @@ PROVINCE_CODES = {
     "papua selatan": "95", "papua tengah": "96", "papua pegunungan": "97",
 }
 
+BPS_RELEASE_DATES = {
+    2023: "2024-06-10",
+    2024: "2025-06-10",
+    2025: "2026-06-12",
+}
+
 
 def normalize_text(value: object) -> str:
     return re.sub(r"\s+", " ", str(value or "").replace("\xa0", " ")).strip()
@@ -277,6 +283,15 @@ def build_annual_dataset_direct(
 ) -> tuple[pd.DataFrame, dict[str, Path]]:
     raw_root = Path(raw_dir)
     raw_root.mkdir(parents=True, exist_ok=True)
+    output_path = Path(output_base).resolve()
+    project_root = output_path.parents[2]
+
+    def portable_path(path: Path) -> str:
+        try:
+            return str(path.resolve().relative_to(project_root))
+        except ValueError:
+            return str(path.resolve())
+
     session = requests.Session()
     production_parts: list[pd.DataFrame] = []
     area_parts: list[pd.DataFrame] = []
@@ -294,8 +309,8 @@ def build_annual_dataset_direct(
                 "year": year,
                 "measure": "production",
                 "source_url": production_url,
-                "raw_html_path": str(production_html_path),
-                "raw_table_path": str(production_csv),
+                "raw_html_path": portable_path(production_html_path),
+                "raw_table_path": portable_path(production_csv),
                 "raw_html_sha256": hashlib.sha256(production_html_path.read_bytes()).hexdigest(),
                 "raw_html_bytes": production_html_path.stat().st_size,
                 "table_rows": len(production_wide),
@@ -316,8 +331,8 @@ def build_annual_dataset_direct(
                 "year": year,
                 "measure": "harvested_area",
                 "source_url": area_url,
-                "raw_html_path": str(area_html_path),
-                "raw_table_path": str(area_csv),
+                "raw_html_path": portable_path(area_html_path),
+                "raw_table_path": portable_path(area_csv),
                 "raw_html_sha256": hashlib.sha256(area_html_path.read_bytes()).hexdigest(),
                 "raw_html_bytes": area_html_path.stat().st_size,
                 "table_rows": len(area_wide),
@@ -340,6 +355,12 @@ def build_annual_dataset_direct(
     result["productivity_kg_per_ha"] = pd.to_numeric(result["production_kg"], errors="coerce") / harvested_area
     result["production_available"] = result["production_kg"].notna().astype(int)
     result["harvested_area_available"] = result["harvested_area_ha"].notna().astype(int)
+    result["production_effective_date"] = pd.to_datetime(
+        result["year"].map(BPS_RELEASE_DATES), errors="coerce"
+    )
+    result["production_release_source"] = (
+        "BPS Statistics of Horticulture national publication"
+    )
     result["quality_flag"] = "ok"
     result.loc[result["province_code"].isna(), "quality_flag"] = "unmapped_province"
     result.loc[result["production_kg"].isna() & result["harvested_area_ha"].isna(), "quality_flag"] = "missing_production_and_harvested_area"

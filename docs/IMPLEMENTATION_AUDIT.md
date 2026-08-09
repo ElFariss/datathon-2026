@@ -1,6 +1,6 @@
 # PasarPulse implementation audit
 
-Generated for the semifinal product layer on 2026-08-08. This document is the
+Generated for the semifinal product layer on 2026-08-10. This document is the
 truth table for the application. It deliberately separates artifacts that are
 implemented and evaluated from components described only in the PasarPulse-MM
 proposal.
@@ -28,6 +28,10 @@ the same domain rules while using Next.js and FastAPI.
 | 38-province national geometry | Implemented | `data/reference/indonesia_provinces.geojson` (BIG-sourced geometry) |
 | LightGBM log-ratio expert | Implemented/evaluated | `models/weights/expert_lgb_logratio_{7d,14d}.txt` and research metrics |
 | CatBoost specialist | Evaluated offline | Reported in benchmark files; not the default replay model |
+| Six-modality tree ablation | Implemented/evaluated | `results/multimodal_ablation/`; seven origins, 7-day and 14-day horizons, zero availability violations |
+| ERA5-Land daily context | Implemented/evaluated | 35,834 complete province-days; bounded publication-lag gating |
+| Sentinel-2 vegetation context | Implemented/evaluated | 786 scenes/features across 38 province proxy zones; five low-valid scenes retained with flags |
+| Static and dynamic graph context | Implemented/evaluated as tabular features | 73 static candidate edges and 37,485 rolling price-dependence rows; not a deployed GNN or shipment graph |
 | Historical realized target | Evaluation-only | OOF `actual_price` becomes `target_price`; never used for warning/ranking |
 | Product warning rule | Implemented | Configurable movement thresholds: 5%, 10%, 15%; not a probability or regulatory threshold |
 | Price and calendar evidence metadata | Available | PIHPS and official calendar artifacts; shown as availability/freshness context |
@@ -67,6 +71,12 @@ of Rp3,275.46/kg at 7 days and Rp4,882.06/kg at 14 days over seven origins.
 The model-page loader reads the repository CSVs rather than hard-coding these
 values. The same-fold inverse-MAE blend is not a leakage-safe headline result
 and is excluded from headline cards.
+
+The completed multimodal ablation is reported separately from the deployed
+replay headline. Its best rows are Rp3,538.49/kg at 7 days (all modalities plus
+dynamic graph) and Rp5,308.47/kg at 14 days (price plus calendar). The full
+ablation table is loaded into the Model page as research-only benchmark rows;
+it is not presented as the deployed TFT/CNN/GNN proposal.
 
 ## Explicitly unavailable claims
 

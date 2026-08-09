@@ -387,5 +387,6 @@ def benchmark_paths() -> Iterable[Path]:
         BENCHMARK_PATH / "finalist_pooled_metrics.csv",
         BENCHMARK_PATH / "meta_metrics.csv",
         BENCHMARK_PATH / "proposed_model_run" / "pooled_metrics.csv",
+        BENCHMARK_PATH / "multimodal_ablation" / "pooled_metrics.csv",
         BENCHMARK_PATH / "clean_metrics" / "early_warning_metrics.csv",
     ]

@@ -67,6 +67,28 @@ outputs in `results/finalist_pooled_metrics.csv`. These values are a
 reproducibility check for the visible training loop, not a replacement for the
 stronger saved A100 architecture-search scores above.
 
+## Completed six-modality A100 ablation
+
+The repository also contains a separate, fully executed chronological ablation
+using the merged price, calendar, ERA5-Land weather, BPS production, Sentinel-2
+vegetation, official-market/static-graph, and rolling price-dependence graph
+features. It evaluates the implemented tree models only; the proposed
+TFT/CNN/GNN architecture is not claimed to be trained.
+
+| Result | Horizon | Pooled MAE | Rows | Origins |
+|---|---:|---:|---:|---:|
+| Best ablation: LightGBM log-ratio + all modalities + dynamic graph | 7 days | Rp3,538.49/kg | 1,946 | 7 |
+| Best ablation: LightGBM log-ratio + price + calendar | 14 days | Rp5,308.47/kg | 1,947 | 7 |
+| Persistence reference | 7 days | Rp3,689.08/kg | 1,946 | 7 |
+| Persistence reference | 14 days | Rp5,780.25/kg | 1,947 | 7 |
+
+Against the matching persistence rows, the best ablation improves pooled MAE by
+4.08% at 7 days and 8.16% at 14 days. The all-modality dynamic-graph variant is
+best at 7 days, but not at 14 days; the 14-day result is therefore selected by
+the validation table rather than assumed from the richer feature set. The full
+fold, OOF, feature-contract, availability audit, and result validation files
+are in `results/multimodal_ablation/`.
+
 ## Scope
 
 The 120-model sweep and the finalist retraining ran as GPU Python jobs on an

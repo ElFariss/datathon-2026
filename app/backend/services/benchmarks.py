@@ -20,6 +20,12 @@ def _group_for(path: Path, model: str) -> tuple[str, bool, str]:
         return "compact_visible_rerun", True, "Compact executable finalist rerun"
     if "meta_metrics" in name:
         return "prior_fold_meta", True, "Prior-fold-only meta experiment"
+    if "multimodal_ablation" in name:
+        return (
+            "multimodal_ablation",
+            False,
+            "A100 leakage-safe modality ablation; research result, not the deployed replay headline",
+        )
     if "proposed_model_run" in name:
         if model.startswith("PROPOSED_"):
             return "proposal_named_tree_variant", False, "Tree approximation with proposal naming; not a deployed GNN"

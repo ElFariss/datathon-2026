@@ -2,7 +2,15 @@ __pycache__/
 *.py[cod]
 .ipynb_checkpoints/
 *.part
+*.download
 *.pid
+logs/
+data/raw/era5_land/
+data/raw/osm/*.pbf
+data/raw/osm/*.pbf.*
+data/raw/osm/*.parts/
+data/raw/sentinel2_asset_manifest_checkpoint.*
+data/processed/satellite_features_checkpoint.*
 app/frontend/node_modules/
 app/frontend/.next/
 app/frontend/tsconfig.tsbuildinfo

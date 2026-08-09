@@ -24,13 +24,41 @@ The extracted methodology is transcribed in [METHODOLOGY.md](METHODOLOGY.md).
 | Artifact | Rows | Coverage / status | SHA-256 |
 |---|---:|---|---|
 | `data/processed/price_daily.csv` | 181,177 | 2024-02-01 to 2026-07-31; 34 provinces; BM/CMK/CRM; producer/wholesale/retail | `5852923c64029214352b99cd8c292d12ad8df0549e98609871004d2c5f3cc4dc` |
-| `data/processed/production_annual.csv` | 342 | 38 provinces; BM/CMK/CRM; annual structural context | `b22ff7d7e47ef1a0daf248c097b42af92743d364e59e699a420646b5a7a11328` |
+| `data/processed/production_annual.csv` | 342 | 38 provinces; BM/CMK/CRM; annual structural context | `e2e265769ff547fc422f2cf93bb6593210f55a17d179fd70acae3e61421517ed` |
 | `data/manual/calendar_events.csv` | 131 | Official calendar events | `9b02a2da80ade00f755205bb14bc9b0f8c4af12fd43cae00c864c6733dbff709` |
 | `data/reference/indonesia_provinces.geojson` | 38 features | Canonical province geometry | `f8e158195cfd5e3ac28b254ed1c1cb79987a832b82e1605b5559cd3b5351e94e` |
 
-The remote workspace did not contain `data/reference/satellite_zones.geojson`.
-Satellite remains a proposal modality and is not treated as an implemented
-input to the winning replay artifact.
+The earlier satellite-zone gap is resolved. The checked-in
+`data/reference/satellite_zones.geojson` contains 38 documented province
+fallback zones. The winning deployed replay artifact remains price-only, but
+the research ablation now has real, leakage-gated satellite context.
+
+## Completed multimodal research artifacts
+
+| Artifact | Rows | Coverage / semantics | SHA-256 |
+|---|---:|---|---|
+| `data/raw/sentinel2_asset_manifest.parquet` | 786 | 38 provinces; fixed interior point and one locked MGRS grid per province | `cb6e8514b4e2c10e505bac1e2e887e1b0c478779fdf3139a79941f27f1697df7` |
+| `data/processed/satellite_features.parquet` | 786 | 786 usable NDVI/EVI/NDWI rows; five flagged low-valid-pixel scenes | `ec8e7ee6c2329816c7a96958ff590cc73c889e7b83228ab36280967fa6d06a24` |
+| `data/processed/osm_province_transport_summary.parquet` | 38 | Dated road/ferry/port/market context for every province | `2ef8a2022788f75f432603672fc3af3bab2eea0f5ffdb99fa12387a5e01dfc9b` |
+| `data/processed/osm_transport_edges.parquet` | 70 | Candidate structural connectivity; not shipments | `809a759d17ce27edda0c0e8bfa1eb3d126b5f995d8a93514e702065bb722cb4f` |
+| `data/processed/province_graph_static.parquet` | 73 | Candidate adjacency/KNN/OSM graph | `21823ec368158ddc15aa01925ce0caeed038f56dbe4191ebedee3b1210be27b0` |
+| `data/processed/province_graph_dynamic.parquet` | 37,485 | 27 historical rolling snapshots; model-inferred price dependence | `2a028217608d5b7fd99c5c65b080cd98dca0e1d1290fcfa9be69a11c6baf243b` |
+| `data/processed/official_markets.parquet` | 625 | 37 provinces with source points; DKI source gap retained | `62b7dad2cc52245a42b7cec2d23d272dba270fa1aa148c04aac6ed3f2ccb9851` |
+| `data/processed/weather_daily.parquet` | 35,834 | 38 provinces; 2024-01-01 to 2026-07-31; zero duplicate or missing province-days | `8ff2234927bb1a437dbd795da5dc3a5d15498427148f31938fce88b92aeaba08` |
+
+The weather aggregate contains ERA5-Land temperature, accumulated rainfall,
+layer-1 soil moisture, and surface solar radiation. Its metadata records 35
+source files and the accumulation convention
+`next_day_00utc_previous_24h`. The June 2026 source was received as a ZIP with
+two aligned NetCDF members; it was normalized into one canonical NetCDF while
+retaining each variable's source `expver` timeline. The original ZIP and the
+normalization report remain on the A100 acquisition workspace.
+
+The checksum-verified OSM source is the 2026-01-01 Geofabrik Indonesia
+snapshot: 1,686,629,405 bytes, SHA-256
+`4c290085dc779e8a85248c70c341b52a3920e1657b60fb3b54a75785d1c11746`.
+The raw PBF remains on the A100 and outside Git; normalized tables and source
+hashes are portable.
 
 ## Remote model-output audit
 
@@ -63,3 +91,22 @@ produce this canonical SHA-256:
 
 Therefore the difference is provenance timestamp metadata, not a price,
 identifier, date, market-level, commodity, or revision-content discrepancy.
+
+## Completed multimodal experiment
+
+The full A100 run used the eligible merged panel with the static and dynamic
+graph tables above. It ran seven origins (`2026-02-02` through `2026-07-17`),
+both 7-day and 14-day targets, and 10 executable models per horizon. The
+remote runtime was 6,199.52 seconds. The panel, graph, and result hashes are
+recorded in `results/multimodal_ablation/run_manifest.json`.
+
+| Horizon | Selected model | Variant | MAE | Rows | Folds |
+|---:|---|---|---:|---:|---:|
+| 7 days | LightGBM log-ratio | All modalities + dynamic graph | 3,538.489570 | 1,946 | 7 |
+| 14 days | LightGBM log-ratio | Price + calendar | 5,308.467050 | 1,947 | 7 |
+
+The all-modality dynamic-graph result at 14 days is Rp5,660.109323/kg, so it
+is retained as an ablation row but not promoted as the best 14-day result. The
+result validator passed 25 checks with zero failures. No same-fold ensemble,
+future target, or post-origin modality observation was used to select these
+rows.

@@ -26,5 +26,7 @@ results/*
 !results/meta_metrics.csv
 !results/proposed_model_run/
 !results/proposed_model_run/pooled_metrics.csv
+!results/multimodal_ablation/
+!results/multimodal_ablation/pooled_metrics.csv
 !results/clean_metrics/
 !results/clean_metrics/early_warning_metrics.csv

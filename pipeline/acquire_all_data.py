@@ -6,11 +6,15 @@ Required, no account:
   * PIHPS province × commodity × market-level daily snapshots from 2024-02 through 2026-07
   * SP2KP monthly workbooks from 2024-02 through 2026-07
   * BPS production and harvested-area tables for 2023-2025
+  * official market locations and declared operating-frequency metadata
   * calendar events and official thresholds (already bundled)
 
-Optional, credentialed and disabled by default:
+Full multimodal acquisition, disabled by default because it is large:
   * ERA5-Land
   * Sentinel-2 L2A
+  * dated Geofabrik OpenStreetMap transport snapshot
+  * static and rolling price-dependence graph features
+  * leakage-gated model-ready merge and quality artifacts
 
 The command is resumable: existing non-empty files are kept unless --overwrite is used.
 A machine-readable status report is always written to data/acquisition/.
@@ -31,7 +35,7 @@ from typing import Any
 import pandas as pd
 import yaml
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
@@ -296,20 +300,85 @@ def verify_included(rows: list[dict[str, Any]]) -> bool:
     return True
 
 
-def optional_inputs(rows: list[dict[str, Any]]) -> None:
+def acquire_official_market_data(rows: list[dict[str, Any]]) -> bool:
+    """Acquire the official BIG/Kemendag market layer and normalize all provinces."""
     try:
         from src.pasarpulse import PasarPulsePipeline, load_config
+
         config = load_config(ROOT / "config.yaml", project_root=ROOT)
-        config.raw["stages"]["era5_download"] = True
-        config.raw["stages"]["sentinel_search"] = True
+        config.raw["project"]["fail_fast"] = True
+        config.raw["stages"]["official_markets"] = True
         pipeline = PasarPulsePipeline(config)
-        era = pipeline.run_era5_download()
-        record(rows, "ERA5-Land optional", "complete" if era else "failed", "Credentialed optional acquisition.", era or [])
-        sat = pipeline.run_sentinel_search()
-        sat_outputs = [p for k, p in pipeline.paths.items() if "sentinel_manifest" in k]
-        record(rows, "Sentinel-2 optional", "complete" if sat is not None and not sat.empty else "failed", "Credentialed optional asset search.", sat_outputs)
+        summary = pipeline.run_official_markets()
+        outputs = [
+            path
+            for key, path in pipeline.paths.items()
+            if key.startswith("official_markets_")
+        ]
+        complete = summary is not None and len(summary) == 38
+        record(
+            rows,
+            "Official market metadata",
+            "complete" if complete else "failed",
+            (
+                f"Normalized {0 if summary is None else len(summary)}/38 province rows. "
+                "A missing province in the source remains an explicit source gap, not a zero."
+            ),
+            outputs,
+        )
+        return complete
     except Exception as exc:
-        record(rows, "Optional credentialed inputs", "failed", f"{type(exc).__name__}: {exc}")
+        record(rows, "Official market metadata", "failed", f"{type(exc).__name__}: {exc}")
+        return False
+
+
+def multimodal_inputs(rows: list[dict[str, Any]]) -> bool:
+    """Run every large methodology stage in dependency order.
+
+    The stages are deliberately resumable.  A failed source is recorded and
+    later independent stages still run, which makes partial-source failures
+    auditable instead of silently disappearing.
+    """
+    from src.pasarpulse import PasarPulsePipeline, load_config
+
+    config = load_config(ROOT / "config.yaml", project_root=ROOT)
+    config.raw["project"]["fail_fast"] = False
+    stage_specs = [
+        ("ERA5-Land download", "era5_download", "run_era5_download"),
+        ("ERA5-Land province aggregation", "era5_aggregate", "run_era5_aggregate"),
+        ("Sentinel-2 catalog search", "sentinel_search", "run_sentinel_search"),
+        ("Sentinel-2 regional vegetation extraction", "sentinel_extract", "run_sentinel_extract"),
+        ("Dated OSM transport snapshot", "osm_transport", "run_osm_transport"),
+        ("Candidate static graph", "static_graph", "run_static_graph"),
+        ("Rolling price-dependence graph", "dynamic_graph", "run_dynamic_graph"),
+        ("Leakage-gated model-ready merge", "merge", "run_merge"),
+        ("Multimodal quality artifacts", "quality", "run_quality"),
+    ]
+    pipeline = PasarPulsePipeline(config)
+    all_complete = True
+    for label, stage, method in stage_specs:
+        config.raw["stages"][stage] = True
+        before = set(pipeline.paths)
+        try:
+            result = getattr(pipeline, method)()
+            stage_record = pipeline.stage_records[-1]
+            complete = stage_record["status"] == "completed" and result is not None
+            detail = stage_record.get("message", "")
+        except Exception as exc:  # defensive: fail_fast is disabled above
+            complete = False
+            detail = f"{type(exc).__name__}: {exc}"
+        outputs = [
+            value for key, value in pipeline.paths.items() if key not in before
+        ]
+        record(
+            rows,
+            label,
+            "complete" if complete else "failed",
+            detail,
+            outputs,
+        )
+        all_complete &= complete
+    return all_complete
 
 
 def write_checksums(rows: list[dict[str, Any]]) -> Path:
@@ -326,11 +395,21 @@ def write_checksums(rows: list[dict[str, Any]]) -> Path:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--overwrite", action="store_true", help="Redownload existing files.")
-    parser.add_argument("--include-optional", action="store_true", help="Also acquire credentialed ERA5/Sentinel inputs.")
+    parser.add_argument(
+        "--include-multimodal",
+        action="store_true",
+        help="Acquire and integrate ERA5, Sentinel-2, dated OSM, and both graph layers.",
+    )
+    parser.add_argument(
+        "--include-optional",
+        action="store_true",
+        help="Deprecated alias for --include-multimodal.",
+    )
     parser.add_argument("--skip-bps", action="store_true")
     parser.add_argument("--skip-sp2kp", action="store_true")
     parser.add_argument("--skip-pihps", action="store_true")
     parser.add_argument("--skip-boundaries", action="store_true")
+    parser.add_argument("--skip-official-markets", action="store_true")
     parser.add_argument("--timeout", type=int, default=180)
     args = parser.parse_args()
 
@@ -350,8 +429,10 @@ def main() -> int:
         required_ok &= acquire_sp2kp(rows, start_date, end_date, args.overwrite, args.timeout)
     if not args.skip_bps:
         required_ok &= acquire_bps(rows, years, args.overwrite, min(args.timeout, 120))
-    if args.include_optional:
-        optional_inputs(rows)
+    if not args.skip_official_markets:
+        required_ok &= acquire_official_market_data(rows)
+    if args.include_multimodal or args.include_optional:
+        required_ok &= multimodal_inputs(rows)
     write_checksums(rows)
     save_status(rows)
 
@@ -360,7 +441,7 @@ def main() -> int:
     if not required_ok:
         print("\nOne or more required remote inputs are incomplete. Fix the reported environment/network issue and rerun; completed files are reused.", file=sys.stderr)
         return 1
-    print("\nAll required public inputs are complete.")
+    print("\nAll requested public inputs are complete.")
     return 0
 
 

@@ -91,5 +91,7 @@ application uses deterministic evidence mode.
 The product intentionally reports unavailable scientific outputs as unavailable:
 the current finalist artifact has no shock probabilities, propagation scores,
 attribution values, or uncertainty intervals. See `README_DEPLOYMENT.md`,
-`docs/IMPLEMENTATION_AUDIT.md`, and `docs/DEMO_SCRIPT.md` for deployment,
-artifact truth, and the semifinal story.
+`docs/IMPLEMENTATION_AUDIT.md`, `docs/METHODOLOGY.md`,
+`docs/A100_ARTIFACT_AUDIT.md`, and `docs/DEMO_SCRIPT.md` for deployment,
+artifact truth, methodology alignment, A100 provenance, and the semifinal
+story.

@@ -77,6 +77,22 @@ None of those proposal components is presented as deployed by this product.
 The product may show them on the Model page as research architecture / roadmap
 only.
 
+## Methodology source alignment
+
+The A100 workspace contains the current concept-paper reference at
+`PasarPulse_MM_AI_Product_Concept_Paper.docx`. Its methodology defines the
+North Sumatra district/city pilot, asynchronous price/weather/satellite/
+production/calendar alignment, missing-modality handling, dynamic multi-level
+graph learning, multi-task calibrated outputs, and the B0–B5 baseline ladder.
+Those details are transcribed in [METHODOLOGY.md](METHODOLOGY.md), and the
+remote hashes and coverage checks are recorded in
+[A100_ARTIFACT_AUDIT.md](A100_ARTIFACT_AUDIT.md).
+
+The national semifinal product intentionally does not relabel its implemented
+province-level LightGBM replay artifact as that proposed multimodal system.
+The concept paper remains the research direction; the artifact truth table
+above remains the deployment contract.
+
 ## Security and leakage boundary
 
 The Gemini API key supplied during development is not stored in this repository

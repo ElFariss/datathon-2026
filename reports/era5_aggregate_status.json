@@ -1,0 +1,16 @@
+{
+  "recorded_at_utc": "2026-08-09T16:25:00.619867+00:00",
+  "stage": "era5_aggregate",
+  "status": {
+    "stage": "era5_aggregate",
+    "status": "completed",
+    "message": ""
+  },
+  "paths": {
+    "weather_csv": "/home/nafisnaufal1426/adit/datathon-semi/pasarpulse_data_pipeline_v6/data/processed/weather_daily.csv",
+    "weather_parquet": "/home/nafisnaufal1426/adit/datathon-semi/pasarpulse_data_pipeline_v6/data/processed/weather_daily.parquet",
+    "weather_metadata": "/home/nafisnaufal1426/adit/datathon-semi/pasarpulse_data_pipeline_v6/data/processed/weather_metadata.json"
+  },
+  "result_type": "DataFrame",
+  "errors": {}
+}

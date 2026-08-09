@@ -15,6 +15,7 @@ COPY results/summary_metrics.csv /srv/results/summary_metrics.csv
 COPY results/finalist_pooled_metrics.csv /srv/results/finalist_pooled_metrics.csv
 COPY results/meta_metrics.csv /srv/results/meta_metrics.csv
 COPY results/proposed_model_run/pooled_metrics.csv /srv/results/proposed_model_run/pooled_metrics.csv
+COPY results/multimodal_ablation/pooled_metrics.csv /srv/results/multimodal_ablation/pooled_metrics.csv
 COPY results/clean_metrics/early_warning_metrics.csv /srv/results/clean_metrics/early_warning_metrics.csv
 
 EXPOSE 8000

@@ -136,11 +136,74 @@ artifact, not the full proposed model:
 - historical replay with realized prices kept evaluation-only; and
 - deterministic or validated Gemini Copilot interpretation.
 
+The research pipeline now also implements a national, leakage-gated contextual
+ablation around those executable tree models. This is an experiment layer, not
+a claim that the product already serves a multimodal neural model. Its inputs
+and timing rules are:
+
+| Input | Implemented representation | Replay-time availability rule |
+|---|---|---|
+| Price | PIHPS daily province × commodity × market panel and lag/rolling features | Observation date; bounded three-day fill only |
+| Calendar | Official holidays, Ramadan/Eid, day/week/month seasonality, and official market operating-frequency context | Known calendar/version; no realized target values |
+| Weather | ERA5-Land hourly fields aggregated to UTC province-day means/totals | Observation date plus five days; maximum age ten days |
+| Production | BPS annual production, harvested area, and derived productivity | Official publication date for each statistical year |
+| Satellite | Sentinel-2 C1 L2A NDVI/EVI/NDWI samples selected from one locked MGRS grid at a fixed interior representative point per province, clipped to province overlap, with SCL mask | STAC publication timestamp, then bounded 24-day carry |
+| Static graph | BIG adjacency/centroid geometry plus dated OSM road, ferry, port, and market summaries | OSM snapshot date 2026-01-01 |
+| Dynamic graph | Rolling 90-day lead-lag, shock co-occurrence, and seasonal-similarity summaries | Snapshot uses only its trailing window |
+
+For accumulated ERA5-Land fields, the next-day 00:00 UTC value is assigned to
+the preceding UTC day. One-record segment-boundary files are used only to close
+precipitation and radiation totals; they are never interpreted as full-day
+temperature or soil-moisture observations.
+
+The official market layer contributes declared market availability and
+operating-frequency context. Availability masks are passed as features, but
+they are never presented as model importance or confidence.
+
+The implemented progressive tree experiment evaluates:
+
+1. persistence;
+2. price-only LightGBM;
+3. price + calendar;
+4. price + calendar + weather;
+5. price + calendar + weather + BPS production;
+6. the same inputs plus Sentinel-2;
+7. all modalities plus candidate static graph context; and
+8. all modalities plus the rolling price-dependence graph.
+
+LightGBM is evaluated for every progressive variant. CatBoost GPU log-ratio
+and scaled-delta experts are evaluated for the final all-modality variant.
+Every model uses the same seven chronological origins and separate seven- and
+fourteen-day endpoint targets. A training label is admitted only when its
+target date is on or before that fold's forecast origin. No test-fold metric is
+used to fit an ensemble weight or routing rule. Full-period price coverage and
+`months_available` define the archived evaluation cohort only; those summaries
+are excluded from the model feature contract because they include observations
+after early replay origins.
+
+The completed A100 run is recorded in
+`results/multimodal_ablation/pooled_metrics.csv`. It contains 10 model rows per
+horizon (persistence, seven LightGBM modality variants, and two all-modality
+GPU CatBoost targets), seven folds per model, and 1,946 / 1,947 pooled rows for
+the 7-day / 14-day horizons. The best pooled MAE is Rp3,538.49/kg at 7 days
+for LightGBM with all modalities and the dynamic graph, and Rp5,308.47/kg at
+14 days for LightGBM with price plus calendar. The matching persistence
+references are Rp3,689.08/kg and Rp5,780.25/kg. These are research ablation
+scores, not a claim that every modality improves every horizon and not a
+replacement for the deployed replay artifact.
+
+The A100 result contract (`pipeline/validate_multimodal_results.py`) checks all
+14 folds, finite predictions and metrics, target-date alignment, one forecast
+per model/series/fold/date key, OOF row counts, zero future-availability
+violations, and a feature contract without realized labels. The executed
+validation report contains 25 passed checks and zero failures.
+
 The following remain proposal/roadmap components and are not claimed as
-deployed: TFT/TCN encoders, Sentinel-2/CNN/ViT encoders, learned missing tokens,
-gated multimodal fusion, dynamic GNN propagation, shock or propagation
+deployed: TFT/TCN encoders, Sentinel-2 CNN/ViT encoders, learned missing
+tokens, gated multimodal fusion, dynamic GNN propagation, shock or propagation
 probabilities, calibrated intervals, SHAP/TimeSHAP/GNN explanations, and
-leave-region-out results for the multimodal architecture.
+leave-region-out results for the multimodal architecture. The implemented
+rolling graph is a tabular contextual feature source, not a trained GNN.
 
 This separation is intentional: the product can communicate the research
 direction without fabricating scientific outputs that are absent from the

@@ -81,6 +81,7 @@ class PasarPulsePipeline:
             {"item": "CDSE S3 keys", "required_for": "Sentinel feature extraction", "available": credential_status(self.config.project_root)["CDSE_S3_ACCESS_KEY"] and credential_status(self.config.project_root)["CDSE_S3_SECRET_KEY"]},
             {"item": str(province_path), "required_for": "Weather aggregation and static graph", "available": bool(province_path and province_path.exists()), "auto_preparable": True},
             {"item": str(satellite_zones), "required_for": "Sentinel search/extraction", "available": bool(satellite_zones and satellite_zones.exists()), "auto_preparable": True},
+            {"item": "dated Geofabrik Indonesia PBF", "required_for": "Candidate structural transport connectivity", "available": (self.config.data_root / "raw" / "osm" / "indonesia.osm.pbf").exists(), "auto_preparable": True},
             {"item": str(events), "required_for": "Official calendar events", "available": bool(events and events.exists()), "auto_preparable": False},
             {"item": f"price source: {price_source}", "required_for": "Price anchor and full merge", "available": price_source in {"sp2kp", "pihps"} or bool(inputs), "auto_preparable": price_source in {"sp2kp", "pihps"}},
         ]
@@ -272,6 +273,11 @@ class PasarPulsePipeline:
                 province_code_col=str(self.config.get("era5.province_code_col", "province_code")),
                 province_name_col=str(self.config.get("era5.province_name_col", "province_name")),
                 output_base=self._processed_base("weather_daily"),
+                start_date=str(self.config.get("project.start_date")),
+                end_date=str(self.config.get("project.end_date")),
+                metadata_path=self.config.data_root
+                / "processed"
+                / "weather_metadata.json",
                 save_csv=self.save_csv,
                 save_parquet=self.save_parquet,
             )
@@ -297,6 +303,7 @@ class PasarPulsePipeline:
                 output_base=self.config.data_root / "raw" / "sentinel2_asset_manifest",
                 stac_url=str(self.config.get("sentinel2.stac_url")),
                 collection=str(self.config.get("sentinel2.collection", "sentinel-2-l2a")),
+                search_workers=int(self.config.get("sentinel2.search_workers", 4)),
                 save_csv=self.save_csv,
                 save_parquet=self.save_parquet,
             )
@@ -323,6 +330,8 @@ class PasarPulsePipeline:
                 output_base=self._processed_base("satellite_features"),
                 project_root=self.config.project_root,
                 valid_scl_classes=self.config.get("sentinel2.valid_scl_classes", [4, 5]),
+                max_sample_pixels=int(self.config.get("sentinel2.max_sample_pixels", 262_144)),
+                extract_workers=int(self.config.get("sentinel2.extract_workers", 4)),
                 save_csv=self.save_csv,
                 save_parquet=self.save_parquet,
             )
@@ -348,6 +357,77 @@ class PasarPulsePipeline:
             return frame
         return self._execute("calendar", work, enabled=self.config.stage_enabled("calendar"))
 
+    def run_official_markets(self) -> pd.DataFrame | None:
+        def work() -> pd.DataFrame:
+            from .tools.official_markets import acquire_official_markets
+
+            provinces = self.config.path("province_boundaries")
+            if not provinces or not provinces.exists():
+                raise FileNotFoundError(
+                    "Province boundary file is required for official market normalization."
+                )
+            table, summary, outputs = acquire_official_markets(
+                provinces_path=provinces,
+                output_dir=self.config.data_root / "processed",
+                layer_url=str(self.config.get("official_markets.layer_url")),
+                province_code_col=str(
+                    self.config.get("era5.province_code_col", "province_code")
+                ),
+                province_name_col=str(
+                    self.config.get("era5.province_name_col", "province_name")
+                ),
+                minimum_expected_features=int(
+                    self.config.get("official_markets.minimum_expected_features", 600)
+                ),
+                nearest_join_max_km=float(
+                    self.config.get("official_markets.nearest_join_max_km", 30.0)
+                ),
+                timeout=int(self.config.get("official_markets.timeout_seconds", 120)),
+                save_csv=self.save_csv,
+                save_parquet=self.save_parquet,
+            )
+            self.frames["official_markets"] = table
+            self.frames["official_market_summary"] = summary
+            self.paths.update(
+                {f"official_markets_{key}": value for key, value in outputs.items()}
+            )
+            return summary
+
+        return self._execute(
+            "official_markets",
+            work,
+            enabled=self.config.stage_enabled("official_markets"),
+        )
+
+    def run_osm_transport(self) -> dict[str, Path] | None:
+        def work() -> dict[str, Path]:
+            from .tools.osm import acquire_osm_transport
+
+            provinces = self.config.path("province_boundaries")
+            if not provinces or not provinces.exists():
+                raise FileNotFoundError("Province boundary file is required for OSM extraction.")
+            outputs = acquire_osm_transport(
+                url=str(self.config.get("graph.osm_snapshot_url")),
+                snapshot_date=str(self.config.get("graph.osm_snapshot_date")),
+                raw_path=self.config.data_root / "raw" / "osm" / "indonesia.osm.pbf",
+                provinces_path=provinces,
+                output_dir=self.config.data_root / "processed",
+                overwrite=bool(self.config.get("graph.osm_overwrite", False)),
+                download_workers=int(self.config.get("graph.osm_download_workers", 8)),
+            )
+            self.paths.update({f"osm_{key}": value for key, value in outputs.items()})
+            self.frames["osm_transport"] = self._existing_frame(
+                self._processed_base("osm_province_transport_summary")
+            )
+            self.frames["osm_transport_edges"] = self._existing_frame(
+                self._processed_base("osm_transport_edges")
+            )
+            return outputs
+
+        return self._execute(
+            "osm_transport", work, enabled=self.config.stage_enabled("osm_transport")
+        )
+
     def run_static_graph(self) -> pd.DataFrame | None:
         def work() -> pd.DataFrame:
             from .tools.graph import build_static_graph
@@ -357,11 +437,15 @@ class PasarPulsePipeline:
             production = self.frames.get("production")
             if production is None or production.empty:
                 production = self._existing_frame(self._processed_base("production_annual"))
+            transport_edges = self.frames.get("osm_transport_edges")
+            if transport_edges is None or transport_edges.empty:
+                transport_edges = self._existing_frame(self._processed_base("osm_transport_edges"))
             frame, outputs = build_static_graph(
                 provinces,
                 province_code_col=str(self.config.get("era5.province_code_col", "province_code")),
                 province_name_col=str(self.config.get("era5.province_name_col", "province_name")),
                 production=production,
+                transport_edges=transport_edges,
                 output_base=self._processed_base("province_graph_static"),
                 knn=int(self.config.get("graph.static_knn", 3)),
                 save_csv=self.save_csv,
@@ -419,6 +503,16 @@ class PasarPulsePipeline:
             calendar = self.frames.get("calendar")
             if calendar is None or calendar.empty:
                 calendar = self._existing_frame(self._processed_base("calendar_features"))
+            transport = self.frames.get("osm_transport")
+            if transport is None or transport.empty:
+                transport = self._existing_frame(
+                    self._processed_base("osm_province_transport_summary")
+                )
+            official_markets = self.frames.get("official_market_summary")
+            if official_markets is None or official_markets.empty:
+                official_markets = self._existing_frame(
+                    self._processed_base("official_market_province_summary")
+                )
             thresholds_path = self.config.path("official_thresholds")
             thresholds = pd.read_csv(thresholds_path) if thresholds_path and thresholds_path.exists() else pd.DataFrame()
             all_frame, eligible, all_outputs, eligible_outputs = build_model_ready_dataset(
@@ -428,11 +522,22 @@ class PasarPulsePipeline:
                 production=production,
                 satellite=satellite,
                 calendar=calendar,
+                transport=transport,
+                official_markets=official_markets,
                 thresholds=thresholds,
                 start_date=self.config.get("project.start_date"),
                 end_date=self.config.get("project.end_date"),
                 bounded_price_ffill_days=int(self.config.get("prices.bounded_ffill_days", 3)),
                 satellite_max_carry_days=int(self.config.get("sentinel2.max_carry_days", 24)),
+                satellite_publication_lag_days=int(
+                    self.config.get("merge.satellite_publication_lag_days", 1)
+                ),
+                weather_publication_lag_days=int(
+                    self.config.get("merge.weather_publication_lag_days", 5)
+                ),
+                weather_max_carry_days=int(
+                    self.config.get("merge.weather_max_carry_days", 10)
+                ),
                 production_max_age_years=int(self.config.get("merge.production_max_age_years", 3)),
                 shock_threshold=float(self.config.get("prices.shock_threshold", 0.10)),
                 output_all_base=self._ready_base("model_dataset_all"),
@@ -521,6 +626,8 @@ class PasarPulsePipeline:
         self.run_sentinel_search()
         self.run_sentinel_extract()
         self.run_calendar()
+        self.run_official_markets()
+        self.run_osm_transport()
         self.run_static_graph()
         self.run_dynamic_graph()
         self.run_merge()

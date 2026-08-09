@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-08-04T09:55:18.574807+00:00",
+  "generated_at_utc": "2026-08-09T16:29:23.552487+00:00",
   "checks": {
     "ready_dataset_nonempty": true,
     "unique_panel_key": true,
@@ -10,98 +10,17 @@
   },
   "artifacts": [
     {
-      "artifact": "price_only_baseline_metrics",
-      "rows": 4,
-      "columns": 15,
-      "date_min": "NaT",
-      "date_max": "NaT",
-      "province_count": NaN,
-      "commodity_count": NaN,
-      "series_count": NaN,
-      "duplicate_rows": 0,
-      "memory_mb": 0.0008087158203125
-    },
-    {
       "artifact": "ready_all",
-      "rows": 257184,
-      "columns": 95,
-      "date_min": "2024-02-01 00:00:00",
+      "rows": 265926,
+      "columns": 152,
+      "date_min": "2024-01-01 00:00:00",
       "date_max": "2026-07-31 00:00:00",
-      "province_count": 34.0,
-      "commodity_count": 3.0,
-      "series_count": 282.0,
+      "province_count": 34,
+      "commodity_count": 3,
+      "series_count": 282,
       "duplicate_rows": 0,
-      "memory_mb": 507.8199462890625
-    },
-    {
-      "artifact": "ready_eligible",
-      "rows": 254448,
-      "columns": 95,
-      "date_min": "2024-02-01 00:00:00",
-      "date_max": "2026-07-31 00:00:00",
-      "province_count": 34.0,
-      "commodity_count": 3.0,
-      "series_count": 279.0,
-      "duplicate_rows": 0,
-      "memory_mb": 504.66782569885254
+      "memory_mb": 885.4373140335083
     }
   ],
-  "source_files": [
-    {
-      "name": "price_baseline_predictions_csv",
-      "path": "/home/nafisnaufal1426/adit/datathon-semi/pasarpulse_data_pipeline_v6/reports/tables/price_only_baseline_predictions.csv",
-      "exists": true,
-      "size_bytes": 37451302,
-      "sha256": "4945d9b5f2de87036646cd0f874d183594401c62b816dac15b6b0a61408e816d"
-    },
-    {
-      "name": "price_baseline_predictions_parquet",
-      "path": "/home/nafisnaufal1426/adit/datathon-semi/pasarpulse_data_pipeline_v6/reports/tables/price_only_baseline_predictions.parquet",
-      "exists": true,
-      "size_bytes": 946203,
-      "sha256": "faa13c66eedd4f5d2938d0a19cb7e118c843db3a65dcf2d228a5791a9ac87726"
-    },
-    {
-      "name": "price_baseline_metrics_csv",
-      "path": "/home/nafisnaufal1426/adit/datathon-semi/pasarpulse_data_pipeline_v6/reports/tables/price_only_baseline_metrics.csv",
-      "exists": true,
-      "size_bytes": 845,
-      "sha256": "50016ffa41c948c54ec78985495f1c2db542a87259485ec46664bcdcf1b771af"
-    },
-    {
-      "name": "price_baseline_metrics_parquet",
-      "path": "/home/nafisnaufal1426/adit/datathon-semi/pasarpulse_data_pipeline_v6/reports/tables/price_only_baseline_metrics.parquet",
-      "exists": true,
-      "size_bytes": 9919,
-      "sha256": "a176399fb359f772d1fc10c43e2a1571082064b8f2287e5e8764e689827918ef"
-    },
-    {
-      "name": "ready_all_csv",
-      "path": "/home/nafisnaufal1426/adit/datathon-semi/pasarpulse_data_pipeline_v6/data/ready/model_dataset_all.csv",
-      "exists": true,
-      "size_bytes": 153431106,
-      "sha256": "99268bcae8bba4001bebc5178e2983b063e564a8142dd809b21101a4609c0962"
-    },
-    {
-      "name": "ready_all_parquet",
-      "path": "/home/nafisnaufal1426/adit/datathon-semi/pasarpulse_data_pipeline_v6/data/ready/model_dataset_all.parquet",
-      "exists": true,
-      "size_bytes": 1936381,
-      "sha256": "79ab3d67e60b72cb850423a50b038d504d21def2657b0b179a33646281db3565"
-    },
-    {
-      "name": "ready_eligible_csv",
-      "path": "/home/nafisnaufal1426/adit/datathon-semi/pasarpulse_data_pipeline_v6/data/ready/model_dataset_eligible.csv",
-      "exists": true,
-      "size_bytes": 151992286,
-      "sha256": "d81efb85a96a2e996d5c891153629eae83dfd08b5654bd49cd5b4445579cb8dc"
-    },
-    {
-      "name": "ready_eligible_parquet",
-      "path": "/home/nafisnaufal1426/adit/datathon-semi/pasarpulse_data_pipeline_v6/data/ready/model_dataset_eligible.parquet",
-      "exists": true,
-      "size_bytes": 1940262,
-      "sha256": "5eeedf58b581ac2c57a194e556c8352316543c75d6e014431476ffa30e449364"
-    }
-  ]
+  "source_files": []
 }

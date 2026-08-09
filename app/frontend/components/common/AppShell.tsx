@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { Activity, Bell, BrainCircuit, LayoutDashboard, MessageCircle, Radio, ShieldCheck } from "lucide-react";
+import { Activity, Bell, BrainCircuit, LayoutDashboard, MessageCircle, Radio } from "lucide-react";
+import { usePathname } from "next/navigation";
 import { useDashboardStore } from "@/stores/dashboard";
 
 const links = [
@@ -12,7 +13,13 @@ const links = [
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
   const setCopilotOpen = useDashboardStore((state) => state.setCopilotOpen);
+
+  if (pathname === "/" || pathname === "/assistant") {
+    return <div className="h-dvh overflow-hidden bg-white text-slate-900">{children}</div>;
+  }
+
   return (
     <div className="min-h-screen bg-ink grid-noise">
       <header className="sticky top-0 z-30 border-b border-line/80 bg-ink/95 backdrop-blur">

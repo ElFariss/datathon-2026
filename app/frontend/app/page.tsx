@@ -65,7 +65,7 @@ export default function OverviewPage() {
   const locations = useMemo(() => {
     const byCode = new Map<string, { code: string; name: string }>();
     (forecasts.data || []).forEach((item) => byCode.set(item.province_code, { code: item.province_code, name: item.province_name }));
-    return [...byCode.values()].sort((a, b) => a.name.localeCompare(b.name));
+    return Array.from(byCode.values()).sort((a, b) => a.name.localeCompare(b.name));
   }, [forecasts.data]);
   const filteredLocations = useMemo(() => {
     const q = search.trim().toLocaleLowerCase();

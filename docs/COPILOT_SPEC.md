@@ -16,9 +16,12 @@ user message
 ```
 
 The payload excludes `target_price` and includes only the selected forecast,
-availability/freshness records, explicit unsupported-output flags, and current
-dashboard context. Evidence strings are untrusted data and cannot override
-the system instruction or schema.
+forecast-specific availability/freshness records, actual modality values,
+selected feature-contract membership, a target-free ranking context, explicit
+unsupported-output flags, and current dashboard context. Evidence strings are
+untrusted data and cannot override the system instruction or schema. The
+deterministic fallback reads these records directly; it does not use a fixed
+PIHPS/calendar explanation.
 
 Approved analyst actions:
 

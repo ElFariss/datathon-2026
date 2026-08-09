@@ -285,6 +285,10 @@ class ForecastStore:
             attribution_available=bool(raw.get("attribution_available", False)),
             attribution_note=str(raw.get("attribution_note", "Model attribution is not available for this snapshot.")),
             abstention_required=bool(raw.get("abstention_required", False)),
+            abstention_reason=raw.get("abstention_reason"),
+            model=raw.get("model"),
+            model_feature_contract=raw.get("model_feature_contract"),
+            model_modalities=[str(value) for value in raw.get("model_modalities", [])],
         )
 
     def geojson(self, **filters: Any) -> dict[str, Any]:

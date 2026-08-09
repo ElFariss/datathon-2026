@@ -35,3 +35,29 @@ def test_validator_rejects_unknown_number_and_evidence() -> None:
     valid, note = validate_response(response, payload)
     assert not valid
     assert "evidence ID" in (note or "")
+
+
+def test_copilot_reads_multimodal_contract_and_keeps_targets_out() -> None:
+    store = ForecastStore()
+    for horizon, expected_contract, expected_weather_membership in [
+        (7, "ALL_MODALITIES_DYNAMIC_GRAPH", True),
+        (14, "PRICE_CALENDAR", False),
+    ]:
+        row = store.query(origin="2026-07-17", commodity="CRM", market_level="retail", horizon=horizon).iloc[0]
+        raw = store._evidence[row["forecast_id"]]
+        context = CopilotContext(
+            province_code=row["province_code"],
+            commodity_code="CRM",
+            market_level="retail",
+            horizon_days=horizon,
+            forecast_origin="2026-07-17",
+        )
+        payload = evidence_payload(row, raw, context)
+        modalities = {item["modality"]: item for item in raw["items"]}
+        assert raw["model_feature_contract"] == expected_contract
+        assert modalities["Weather"]["available"]
+        assert modalities["Weather"]["used_by_model"] is expected_weather_membership
+        assert "target_price" not in str(payload)
+        response = deterministic_response("What evidence supports this warning?", row, raw, context)
+        valid, note = validate_response(response, payload)
+        assert valid, note

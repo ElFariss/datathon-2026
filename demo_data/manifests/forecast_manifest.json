@@ -1,11 +1,15 @@
 {
   "schema_version": "pasarpulse-demo-v1",
-  "created_at": "2026-08-08T16:19:52.288116+00:00",
-  "source_path": "/home/parasite/Project/Competition/datathon-ristek-ui-2026/datathon-2026/model_runs/proposed_model_run/results/oof_predictions.csv",
-  "source_sha256": "735f7c71886633e164153c93f0d87bc8550ef17656348336b901c710d6050855",
-  "source_model": "expert_lgb_logratio",
-  "rows": 3891,
-  "series": 280,
+  "created_at": "2026-08-09T18:56:08.748816+00:00",
+  "snapshot_type": "historical_replay_multimodal_validation_winners",
+  "source_path": "/home/parasite/Project/Competition/datathon-ristek-ui-2026/datathon-2026/results/multimodal_ablation/oof_predictions.csv",
+  "source_sha256": "6f544b8e62206d46f8ed3835ea81356757e48b385178f4246a8ec99c7170412f",
+  "context_path": "/home/parasite/Project/Competition/datathon-ristek-ui-2026/datathon-2026/results/multimodal_ablation/replay_context.csv",
+  "context_sha256": "6708113e57afb424e95dfc6d4425a927134721217e2feacfd3ee965787d5feeb",
+  "dynamic_graph_path": "/home/parasite/Project/Competition/datathon-ristek-ui-2026/datathon-2026/data/processed/province_graph_dynamic.csv",
+  "dynamic_graph_sha256": "7fcca5027572bc94790f1c59454b6f48c50087191023f883994820ccf2f6d3fc",
+  "rows": 3893,
+  "series": 279,
   "province_codes": [
     "11",
     "12",
@@ -66,20 +70,47 @@
     14
   ],
   "models": [
-    "expert_lgb_logratio"
+    "LGBM_LOGRATIO__ALL_MODALITIES_DYNAMIC_GRAPH",
+    "LGBM_LOGRATIO__PRICE_CALENDAR"
   ],
-  "model_version": "expert_lgb_logratio-final-fit",
-  "data_version": "PIHPS:59f60e4e3bcfd665",
-  "feature_version": "157-feature-order",
-  "git_revision_at_build": "1e7e3ba",
+  "model_version": "A100-multimodal-ablation-v1",
+  "model_selection": {
+    "7": {
+      "model": "LGBM_LOGRATIO__ALL_MODALITIES_DYNAMIC_GRAPH",
+      "feature_contract": "ALL_MODALITIES_DYNAMIC_GRAPH",
+      "reason": "Best pooled MAE among validated 7-day ablation rows.",
+      "mae_idr_per_kg": 3538.4895695741798,
+      "folds": 7
+    },
+    "14": {
+      "model": "LGBM_LOGRATIO__PRICE_CALENDAR",
+      "feature_contract": "PRICE_CALENDAR",
+      "reason": "Best pooled MAE among validated 14-day ablation rows; added modalities remain context only for this horizon.",
+      "mae_idr_per_kg": 5308.467049599704,
+      "folds": 7
+    }
+  },
+  "data_version": "2026-08-09T16:28:30.159817+00:00",
+  "feature_contracts": {
+    "7": "ALL_MODALITIES_DYNAMIC_GRAPH",
+    "14": "PRICE_CALENDAR"
+  },
+  "git_revision_at_build": "25869ad",
   "warning_rule": {
     "watch": 5.0,
     "elevated": 10.0,
     "high": 15.0,
     "note": "Product warning thresholds, not model probabilities or regulatory thresholds."
   },
-  "forecast_sha256": "4c6e73c1378a1c4058139082686e945c161f202dd7bb7841561a03ca4f6f4c42",
+  "forecast_sha256": "23b36041e2b109684ab2594429b4cae93988ebb55c666c3e129348efa4c702ee",
+  "evidence_sha256": "95dd0cf607d12270de32f6c8fb1500b1ee43a8daeb8aefd8f449d9947301c6d5",
   "evidence_path": "/home/parasite/Project/Competition/datathon-ristek-ui-2026/datathon-2026/demo_data/evidence/evidence_snapshot.json",
   "geography_path": "/home/parasite/Project/Competition/datathon-ristek-ui-2026/datathon-2026/demo_data/geography/indonesia_provinces.geojson",
-  "actual_values": "target_price is evaluation-only and excluded from warnings, ranking, and Copilot context."
+  "actual_values": "target_price is evaluation-only and excluded from warnings, ranking, and Copilot context.",
+  "unsupported_outputs": [
+    "shock_probability",
+    "propagation_probability",
+    "SHAP / TimeSHAP / GNN explanations",
+    "uncertainty intervals"
+  ]
 }

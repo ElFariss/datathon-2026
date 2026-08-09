@@ -39,7 +39,12 @@ def _display_pct(value: float) -> str:
     return f"{value:+.1f}%"
 
 
-def evidence_payload(row: pd.Series | None, evidence: dict[str, Any], context: CopilotContext) -> dict[str, Any]:
+def evidence_payload(
+    row: pd.Series | None,
+    evidence: dict[str, Any],
+    context: CopilotContext,
+    alert_rows: list[pd.Series] | None = None,
+) -> dict[str, Any]:
     """Build the exact structured payload sent to the optional LLM.
 
     The target/realized price is intentionally absent. This object is also the
@@ -66,6 +71,7 @@ def evidence_payload(row: pd.Series | None, evidence: dict[str, Any], context: C
             "model": str(row["model"]),
             "model_version": str(row.get("model_version", "")),
             "data_version": str(row.get("data_version", "")),
+            "feature_version": str(row.get("feature_version", "")),
             "unsupported_outputs": [
                 "shock_probability",
                 "propagation_probability",
@@ -73,12 +79,36 @@ def evidence_payload(row: pd.Series | None, evidence: dict[str, Any], context: C
                 "uncertainty intervals",
             ],
         }
+    items = evidence.get("items", [])
+    graph_item = next(
+        (item for item in items if item.get("modality") == "Dynamic price dependence graph"),
+        {},
+    )
+    ranking_context = []
+    for alert in alert_rows or []:
+        ranking_context.append(
+            {
+                "province_code": str(alert.get("province_code", "")),
+                "province_name": str(alert.get("province_name", "")),
+                "commodity_code": str(alert.get("commodity_code", "")),
+                "market_level": str(alert.get("market_level", "")),
+                "forecast_id": str(alert.get("forecast_id", "")),
+                "projected_change_pct": float(alert.get("projected_change_pct", 0.0)),
+                "warning_level": str(alert.get("warning_level", "")),
+                "predicted_price": float(alert.get("predicted_price", 0.0)),
+            }
+        )
     safe_evidence = {
         "evidence_quality_score": evidence.get("evidence_quality_score"),
-        "items": evidence.get("items", []),
+        "items": items,
         "attribution_available": bool(evidence.get("attribution_available", False)),
         "attribution_note": evidence.get("attribution_note", "Model attribution is not available for this snapshot."),
         "abstention_required": bool(evidence.get("abstention_required", False)),
+        "abstention_reason": evidence.get("abstention_reason"),
+        "model": evidence.get("model", forecast.get("model")),
+        "model_feature_contract": evidence.get("model_feature_contract", forecast.get("feature_version")),
+        "model_modalities": evidence.get("model_modalities", []),
+        "ranking_context": ranking_context,
     }
     return {
         "context": context.model_dump() if hasattr(context, "model_dump") else context.dict(),
@@ -86,8 +116,8 @@ def evidence_payload(row: pd.Series | None, evidence: dict[str, Any], context: C
         "evidence_quality": safe_evidence,
         "modalities": safe_evidence["items"],
         "dominant_evidence": [],
-        "graph_paths": [],
-        "abstention": {"required": safe_evidence["abstention_required"], "reason": ""},
+        "graph_paths": graph_item.get("values", {}).get("edges", []),
+        "abstention": {"required": safe_evidence["abstention_required"], "reason": safe_evidence["abstention_reason"] or ""},
     }
 
 
@@ -141,8 +171,10 @@ def deterministic_response(
         )
 
     forecast_id = str(row["forecast_id"])
-    price_id = f"EV-{forecast_id}-PRICE"
-    calendar_id = f"EV-{forecast_id}-CALENDAR"
+    items = [item for item in evidence.get("items", []) if isinstance(item, dict)]
+    by_modality = {str(item.get("modality")): item for item in items}
+    price_item = by_modality.get("Price", {})
+    price_id = str(price_item.get("evidence_id", ""))
     warning = str(row["warning_level"])
     pct = float(row["projected_change_pct"])
     predicted = float(row["predicted_price"])
@@ -152,23 +184,64 @@ def deterministic_response(
     market = str(row["market_level"])
     horizon = int(row["horizon_days"])
 
-    if any(term in message.lower() for term in ["evidence", "bukti", "fresh", "stale", "kualitas", "quality"]):
-        available = [str(item.get("modality")) for item in evidence.get("items", []) if item.get("available")]
-        unavailable = [str(item.get("modality")) for item in evidence.get("items", []) if not item.get("available")]
-        summary = "Evidence status is explicit: available context includes " + (", ".join(available) or "none") + "; unavailable in this artifact includes " + (", ".join(unavailable) or "none") + "."
+    selected_contract = str(evidence.get("model_feature_contract") or row.get("feature_version", "feature contract unavailable"))
+    available = [str(item.get("modality")) for item in items if item.get("available")]
+    unavailable = [str(item.get("modality")) for item in items if not item.get("available")]
+    base_summary = f"{province} is {warning} under the product warning rule: {commodity} at {market} is projected to move {_display_pct(pct)} over {horizon} days, from {_display_idr(current)} to {_display_idr(predicted)}."
+    if any(term in message.lower() for term in ["evidence", "bukti", "fresh", "stale", "kualitas", "quality", "modality", "modalitas"]):
+        summary = (
+            f"{base_summary} Loaded evidence is available for {', '.join(available) or 'none'}; "
+            f"unavailable or unusable context is {', '.join(unavailable) or 'none'}. "
+            f"The selected model contract is {selected_contract}."
+        )
+    elif any(term in message.lower() for term in ["highest risk", "most dangerous", "top alert", "paling berisiko", "tertinggi"]):
+        ranking = alert_rows or []
+        if ranking:
+            names = ", ".join(
+                f"{item['province_name']} ({_display_pct(float(item['projected_change_pct']))})"
+                for item in ranking[:5]
+            )
+            summary = f"The loaded ranking for this context is ordered by projected movement: {names}."
+        else:
+            summary = base_summary + " A broader alert ranking is not loaded for this Copilot request."
     else:
-        summary = f"{province} is {warning} under the product warning rule: {commodity} at {market} is projected to move {_display_pct(pct)} over {horizon} days, from {_display_idr(current)} to {_display_idr(predicted)}."
-    reasons = [
+        summary = base_summary
+
+    reasons: list[CopilotReason] = []
+    for modality in ["Price", "Calendar", "Weather", "Production", "Satellite", "Markets & static connectivity", "Dynamic price dependence graph"]:
+        item = by_modality.get(modality)
+        if not item:
+            continue
+        evidence_id = str(item.get("evidence_id", ""))
+        status = str(item.get("status", "UNKNOWN")).lower()
+        if item.get("available") and item.get("used_by_model"):
+            text = f"{modality} is {status} and included in the selected {selected_contract} feature contract; that inclusion is not a signed model attribution."
+        elif item.get("available"):
+            text = f"{modality} is {status} in the loaded panel but is context-only for the selected {selected_contract} contract; it does not explain the forecast by itself."
+        else:
+            text = f"{modality} is {status} and is not available as usable evidence for this forecast artifact."
+        if modality == "Dynamic price dependence graph" and item.get("available"):
+            edge_count = item.get("values", {}).get("edge_count")
+            text = f"The dynamic graph exposes {edge_count} candidate model-inferred price-dependence edges for this context; it is not a confirmed shipment graph or a propagation probability."
+        reasons.append(CopilotReason(text=text, evidence_ids=[evidence_id] if evidence_id else []))
+    reasons.append(
         CopilotReason(
-            text="The price observation at the forecast origin is available from the PIHPS source snapshot; availability is not model attribution.",
-            evidence_ids=[price_id],
-        ),
-        CopilotReason(
-            text="Model attribution, shock probability, propagation probability, and uncertainty interval are not available for this forecast artifact.",
-            evidence_ids=[calendar_id] if any(item.get("evidence_id") == calendar_id for item in evidence.get("items", [])) else [],
-        ),
-    ]
-    actions: list[AnalystAction] = [AnalystAction(action_id="VERIFY_MARKET_PRICE", evidence_ids=[price_id])]
+            text="SHAP/TimeSHAP/GNN attribution, shock probability, propagation probability, and uncertainty intervals are not available for this forecast artifact.",
+            evidence_ids=[],
+        )
+    )
+
+    actions: list[AnalystAction] = [AnalystAction(action_id="VERIFY_MARKET_PRICE", evidence_ids=[price_id] if price_id else [])]
+    lower = message.lower()
+    production_id = str(by_modality.get("Production", {}).get("evidence_id", ""))
+    static_id = str(by_modality.get("Markets & static connectivity", {}).get("evidence_id", ""))
+    if any(term in lower for term in ["supply", "production", "produksi", "pasokan"]) and production_id:
+        actions.append(AnalystAction(action_id="VERIFY_SUPPLY", evidence_ids=[production_id]))
+    if any(term in lower for term in ["logistics", "distribution", "distribusi", "logistik"]) and static_id:
+        actions.append(AnalystAction(action_id="REVIEW_LOGISTICS", evidence_ids=[static_id]))
+    if any(not item.get("available") for item in items) and any(term in lower for term in ["evidence", "stale", "missing", "bukti", "fresh"]):
+        missing_ids = [str(item.get("evidence_id")) for item in items if not item.get("available") and item.get("evidence_id")]
+        actions.append(AnalystAction(action_id="REVIEW_DISTRIBUTION", evidence_ids=missing_ids[:3]))
     if warning_rank(warning) >= warning_rank("ELEVATED"):
         actions.append(AnalystAction(action_id="ESCALATE_HUMAN_REVIEW", evidence_ids=[price_id]))
     return CopilotResponse(

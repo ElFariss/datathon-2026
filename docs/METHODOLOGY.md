@@ -127,7 +127,8 @@ modality-ablation, and progressive-system variants.
 The semifinal product currently serves a real national province-level replay
 artifact, not the full proposed model:
 
-- PIHPS price-only winning expert: LightGBM log-ratio;
+- validated multimodal tree winners: 7-day all-modalities/dynamic-graph and
+  14-day price/calendar LightGBM log-ratio;
 - province × commodity × market-level rows;
 - 7-day and 14-day endpoint forecasts over seven chronological origins;
 - offline fitted weights and OOF predictions;
@@ -136,10 +137,10 @@ artifact, not the full proposed model:
 - historical replay with realized prices kept evaluation-only; and
 - deterministic or validated Gemini Copilot interpretation.
 
-The research pipeline now also implements a national, leakage-gated contextual
-ablation around those executable tree models. This is an experiment layer, not
-a claim that the product already serves a multimodal neural model. Its inputs
-and timing rules are:
+The product snapshot is built from the national, leakage-gated contextual
+ablation around those executable tree models. This is not a claim that the
+product serves the proposed multimodal neural model. Its inputs and timing
+rules are:
 
 | Input | Implemented representation | Replay-time availability rule |
 |---|---|---|
@@ -189,8 +190,9 @@ the 7-day / 14-day horizons. The best pooled MAE is Rp3,538.49/kg at 7 days
 for LightGBM with all modalities and the dynamic graph, and Rp5,308.47/kg at
 14 days for LightGBM with price plus calendar. The matching persistence
 references are Rp3,689.08/kg and Rp5,780.25/kg. These are research ablation
-scores, not a claim that every modality improves every horizon and not a
-replacement for the deployed replay artifact.
+scores, not a claim that every modality improves every horizon. The selected
+OOF winners are the replay artifact; modality membership is still not model
+attribution.
 
 The A100 result contract (`pipeline/validate_multimodal_results.py`) checks all
 14 folds, finite predictions and metrics, target-date alignment, one forecast

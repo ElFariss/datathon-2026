@@ -30,8 +30,9 @@ The extracted methodology is transcribed in [METHODOLOGY.md](METHODOLOGY.md).
 
 The earlier satellite-zone gap is resolved. The checked-in
 `data/reference/satellite_zones.geojson` contains 38 documented province
-fallback zones. The winning deployed replay artifact remains price-only, but
-the research ablation now has real, leakage-gated satellite context.
+fallback zones. The deployed replay now consumes the validated multimodal
+winner per horizon; satellite context is surfaced with its real freshness and
+missingness state, without being relabeled as attribution.
 
 ## Completed multimodal research artifacts
 

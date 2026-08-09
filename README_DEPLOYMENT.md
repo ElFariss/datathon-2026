@@ -54,17 +54,20 @@ dashboard actions before showing it.
 
 ## Rebuilding artifacts
 
-The committed replay snapshot is built from the real saved OOF artifact:
+The committed replay snapshot is built from the validated multimodal OOF
+artifact. It selects the 7-day all-modality/dynamic-graph winner and the
+14-day price/calendar winner, while keeping other modalities available as
+explicit context-only evidence for the 14-day contract:
 
 ```bash
-PYTHONPATH=. python scripts/build_replay_snapshot.py
+PYTHONPATH=. python scripts/build_multimodal_replay_snapshot.py
 PYTHONPATH=. python scripts/validate_demo_artifacts.py
 ```
 
-The source model is `expert_lgb_logratio` from
-`model_runs/proposed_model_run/results/oof_predictions.csv`. Later realized
-`target_price` values are retained only for the replay reveal and evaluation;
-the builder and API recompute warnings from `current_price` and
+The source is `results/multimodal_ablation/oof_predictions.csv`, with
+forecast-time context from `results/multimodal_ablation/replay_context.csv`.
+Later realized `target_price` values are retained only for the replay reveal
+and evaluation; the builder and API recompute warnings from `current_price` and
 `predicted_price` only.
 
 ## Environment variables

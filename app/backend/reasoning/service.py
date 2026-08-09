@@ -28,13 +28,31 @@ class CopilotService:
         row = self._context_row(context)
         forecast_id = str(row["forecast_id"]) if row is not None else ""
         raw_evidence = self.store._evidence.get(forecast_id, {}) if forecast_id else {}
-        payload = evidence_payload(row, raw_evidence, context)
+        ranking_rows = []
+        if row is not None:
+            ranking_rows = [
+                candidate
+                for candidate, _priority in self.store.alerts(
+                    origin=context.forecast_origin,
+                    commodity=context.commodity_code,
+                    market_level=context.market_level,
+                    horizon=context.horizon_days,
+                )[:5]
+            ]
+        payload = evidence_payload(row, raw_evidence, context, alert_rows=ranking_rows)
         known_provinces = {
             str(feature.get("properties", {}).get("province_name", "")): str(feature.get("properties", {}).get("province_code", ""))
             for feature in self.store._geojson.get("features", [])
             if feature.get("properties", {}).get("province_name")
         }
-        fallback = deterministic_response(message, row, raw_evidence, context, known_provinces=known_provinces)
+        fallback = deterministic_response(
+            message,
+            row,
+            raw_evidence,
+            context,
+            alert_rows=ranking_rows,
+            known_provinces=known_provinces,
+        )
         if not getattr(self.store, "llm_enabled", False):
             return fallback
         try:

@@ -2,15 +2,21 @@
 
 import { useState } from "react";
 import { Bot, CornerDownLeft, Loader2, MapPin, X } from "lucide-react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
-import type { Forecast } from "@/lib/types";
+import type { CopilotResult, Evidence, Forecast } from "@/lib/types";
 import { shortDate } from "@/components/common/format";
 import { useDashboardStore } from "@/stores/dashboard";
 import { isAllowedDashboardAction } from "@/lib/actions";
 
-const suggestions = ["Why is this province elevated?", "What evidence supports this warning?", "Which provinces have the highest risk?", "Compare this region with Jawa Tengah."];
+type ChatMessage = {
+  role: "user" | "assistant";
+  text: string;
+  mode?: string;
+  reasons?: CopilotResult["reasons"];
+  actions?: CopilotResult["actions"];
+};
 
 export function CopilotPanel({ forecast, standalone = false }: { forecast?: Forecast; standalone?: boolean }) {
   const router = useRouter();
@@ -18,7 +24,13 @@ export function CopilotPanel({ forecast, standalone = false }: { forecast?: Fore
   const set = useDashboardStore((state) => state.set);
   const setCopilotOpen = useDashboardStore((state) => state.setCopilotOpen);
   const [message, setMessage] = useState("");
-  const [history, setHistory] = useState<{ role: "user" | "assistant"; text: string; mode?: string }[]>([]);
+  const [history, setHistory] = useState<ChatMessage[]>([]);
+  const evidence = useQuery({
+    queryKey: ["copilot-evidence", forecast?.forecast_id],
+    queryFn: () => api.evidence(forecast!.forecast_id),
+    enabled: Boolean(forecast?.forecast_id),
+  });
+  const suggestions = buildSuggestions(forecast, evidence.data);
 
   const mutation = useMutation({
     mutationFn: (value: string) => api.copilot(value, {
@@ -31,7 +43,11 @@ export function CopilotPanel({ forecast, standalone = false }: { forecast?: Fore
       forecast_origin: forecast?.forecast_origin,
     }),
     onSuccess: (result, value) => {
-      setHistory((items) => [...items, { role: "user", text: value }, { role: "assistant", text: result.summary, mode: result.mode }]);
+      setHistory((items) => [
+        ...items,
+        { role: "user", text: value },
+        { role: "assistant", text: result.summary, mode: result.mode, reasons: result.reasons, actions: result.actions },
+      ]);
       setMessage("");
       const actionMap: Record<string, string> = { SET_COMMODITY: "commodity", SET_MARKET_LEVEL: "marketLevel", SET_HORIZON: "horizon", SET_MAP_LAYER: "layer", SET_REPLAY_ORIGIN: "origin", SET_PROVINCE: "selectedProvince" };
       result.dashboard_actions.filter(isAllowedDashboardAction).forEach((action) => {
@@ -76,16 +92,24 @@ export function CopilotPanel({ forecast, standalone = false }: { forecast?: Fore
       <div className="scrollbar-thin flex-1 space-y-3 overflow-y-auto px-4 py-4 sm:px-5">
         {history.length === 0 && (
           <div>
-            <div className="mb-2 text-[11px] font-semibold uppercase tracking-[.1em] text-slate-500">Ask about what you see</div>
+            <div className="mb-2 text-[11px] font-semibold uppercase tracking-[.1em] text-slate-500">Ask about the loaded evidence</div>
             <div className="space-y-2">
               {suggestions.map((item) => <button key={item} onClick={() => send(item)} className="block w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left text-sm text-slate-700 transition hover:border-slate-400 hover:bg-slate-50">{item}</button>)}
             </div>
-            <p className="mt-4 text-xs leading-relaxed text-slate-500">The assistant interprets loaded PasarPulse forecasts and evidence. It does not invent confidence values or unsupported model outputs.</p>
+            {evidence.isLoading && <div className="mt-3 text-xs text-slate-400">Loading forecast-specific evidence…</div>}
+            <p className="mt-4 text-xs leading-relaxed text-slate-500">Answers are retrieved from the selected forecast and modality snapshot. Feature-contract inclusion is not model attribution; unsupported probabilities and confidence values remain unavailable.</p>
           </div>
         )}
         {history.map((item, index) => (
           <div key={`${item.role}-${index}`} className={item.role === "user" ? "ml-8 rounded-2xl bg-slate-900 px-3.5 py-2.5 text-sm text-white" : "rounded-2xl border border-slate-200 bg-white px-3.5 py-3 text-sm leading-relaxed text-slate-700 shadow-sm"}>
-            {item.text}
+            <div>{item.text}</div>
+            {item.role === "assistant" && item.reasons && item.reasons.length > 0 && (
+              <div className="mt-3 space-y-2 border-t border-slate-100 pt-3 text-xs text-slate-600">
+                <div className="font-semibold uppercase tracking-[.1em] text-slate-400">Evidence trace</div>
+                {item.reasons.slice(0, 4).map((reason, reasonIndex) => <div key={`${reasonIndex}-${reason.text}`}><div>{reason.text}</div>{reason.evidence_ids.length > 0 && <div className="mt-0.5 font-mono text-[10px] text-slate-400">{reason.evidence_ids.join(" · ")}</div>}</div>)}
+              </div>
+            )}
+            {item.role === "assistant" && item.actions && item.actions.length > 0 && <div className="mt-3 border-t border-slate-100 pt-3 text-xs text-slate-500"><span className="font-semibold uppercase tracking-[.1em] text-slate-400">Approved analyst actions:</span> {item.actions.map((action) => action.action_id).join(" · ")}</div>}
             {item.role === "assistant" && forecast && <div className="mt-3 border-t border-slate-100 pt-3 text-xs text-slate-500">Relevant view: {forecast.province_name}, {forecast.commodity_name}, forecast origin {shortDate(forecast.forecast_origin)}.</div>}
             {item.mode && <div className="mt-2 text-[10px] uppercase tracking-[.1em] text-slate-400">{item.mode}</div>}
           </div>
@@ -102,6 +126,19 @@ export function CopilotPanel({ forecast, standalone = false }: { forecast?: Fore
       </div>
     </aside>
   );
+}
+
+function buildSuggestions(forecast: Forecast | undefined, evidence: Evidence | undefined): string[] {
+  const province = forecast?.province_name || "this province";
+  const level = forecast?.warning_level?.toLowerCase() || "this warning";
+  const items = evidence?.items || [];
+  const suggestions = [
+    `Why is ${province} ${level}?`,
+    evidence && items.some((item) => item.available && item.modality === "Weather") ? "What weather evidence is available here?" : "Which evidence sources are missing or stale?",
+    evidence && items.some((item) => item.available && item.modality === "Satellite") ? "What does the satellite context show?" : "Which modalities are in the selected model?",
+    evidence?.model_feature_contract ? `What does the ${evidence.model_feature_contract} model contract use?` : "Which provinces have the highest loaded risk?",
+  ];
+  return Array.from(new Set(suggestions)).slice(0, 4);
 }
 
 function Metric({ label, value }: { label: string; value: string }) { return <div className="rounded-lg border border-slate-200 bg-white px-2.5 py-2"><div className="text-[10px] uppercase tracking-[.08em] text-slate-400">{label}</div><div className="mt-0.5 truncate text-xs font-semibold text-slate-800">{value}</div></div>; }

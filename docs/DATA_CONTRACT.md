@@ -1,7 +1,9 @@
 # PasarPulse data contract
 
 The application consumes a prepared snapshot, not arbitrary research CSVs.
-`scripts/build_replay_snapshot.py` is the normalization boundary.
+`scripts/build_multimodal_replay_snapshot.py` is the current normalization
+boundary. `scripts/build_replay_snapshot.py` remains available for the older
+single-model artifact.
 
 ## Forecast row
 
@@ -31,10 +33,18 @@ the map with `INSUFFICIENT` evidence status.
 
 ## Evidence
 
-Evidence records describe availability, source, observation date, and age. They
-do not imply importance. `evidence_quality_score` is null for the current
-replay artifact. The product therefore does not convert it into an AI
-confidence percentage.
+Evidence records describe availability, source, observation date, age, and the
+selected model feature contract. `used_by_model` means that a modality belongs
+to the selected tree model's declared feature set; it does not mean feature
+importance or attribution. `evidence_quality_score` is preserved when the
+source provides it and remains null otherwise. The product never converts it
+into an AI confidence percentage.
+
+The multimodal replay selects `LGBM_LOGRATIO__ALL_MODALITIES_DYNAMIC_GRAPH`
+for 7 days and `LGBM_LOGRATIO__PRICE_CALENDAR` for 14 days. Therefore weather,
+production, satellite, market/static, and dynamic-graph records can be
+available context-only for a 14-day forecast without being claimed as model
+drivers.
 
 ## Unsupported outputs
 

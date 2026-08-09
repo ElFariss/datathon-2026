@@ -22,7 +22,7 @@ export default function ModelPage() {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <LineageCard title="Implemented / evaluated" items={["LightGBM log-ratio global expert", "7 and 14-day transformed-target forecasts", "Seven chronological rolling origins", "Offline fitted weights and OOF replay"]} />
+        <LineageCard title="Implemented / evaluated" items={["LightGBM log-ratio global expert", "Validated multimodal ablation with weather, production, satellite, market/static, and dynamic graph features", "7-day all-modalities/dynamic-graph winner and 14-day price/calendar winner", "Seven chronological rolling origins with offline OOF replay"]} />
         <LineageCard title="Evidence-aware product layer" items={["Forecast-time / realized-time separation", "Configurable warning heuristics", "Availability and freshness states", "Fail-closed Copilot validator"]} />
         <LineageCard title="Proposed / roadmap" items={["TFT / TCN sequence encoders", "CNN / ViT satellite encoders", "Dynamic GNN propagation heads", "SHAP / TimeSHAP / GNN explanations"]} muted />
       </div>
@@ -37,7 +37,7 @@ export default function ModelPage() {
           <MethodItem title="Evaluation ladder" text="B0 seasonal-naive, B1 ARIMA, B2 price-only LSTM/GRU, B3 price-only TFT, B4 price plus weather, B5 all modalities without graph, then the proposed graph system." />
         </div>
         <div className="mx-4 mb-4 rounded-xl border border-amberpulse/25 bg-amberpulse/5 p-3 text-xs leading-relaxed text-amber-100">
-          These are proposal-methodology components. The deployed replay remains the national province-level LightGBM log-ratio artifact described above; it does not claim to have trained the multimodal graph system.
+          The replay now consumes the validated tree-based multimodal ablation winners. The proposal’s TFT/TCN, CNN/ViT, learned missing-token fusion, multi-task shock/propagation heads, calibrated uncertainty, and GNN explanation components remain roadmap items; feature-contract inclusion is not attribution.
         </div>
       </Panel>
 

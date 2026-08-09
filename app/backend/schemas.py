@@ -65,6 +65,11 @@ class EvidenceItem(BaseModel):
     source: Optional[str] = None
     note: Optional[str] = None
     is_model_attribution: bool = False
+    # This is feature-contract membership, not feature importance.  Keep the
+    # distinction explicit in the API so the UI and Copilot cannot turn
+    # availability masks into attribution claims.
+    used_by_model: bool = False
+    values: dict[str, Any] = Field(default_factory=dict)
 
 
 class EvidenceResponse(BaseModel):
@@ -75,6 +80,10 @@ class EvidenceResponse(BaseModel):
     attribution_available: bool = False
     attribution_note: str = "Model attribution is not available for this snapshot."
     abstention_required: bool = False
+    abstention_reason: Optional[str] = None
+    model: Optional[str] = None
+    model_feature_contract: Optional[str] = None
+    model_modalities: list[str] = Field(default_factory=list)
 
 
 class AlertRecord(ForecastRecord):

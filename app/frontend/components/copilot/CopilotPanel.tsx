@@ -1,24 +1,109 @@
 "use client";
 
 import { useState } from "react";
-import { Bot, CornerDownLeft, Loader2, X } from "lucide-react";
+import { Bot, CornerDownLeft, Loader2, MapPin, X } from "lucide-react";
 import { useMutation } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import type { Forecast } from "@/lib/types";
 import { shortDate } from "@/components/common/format";
 import { useDashboardStore } from "@/stores/dashboard";
 import { isAllowedDashboardAction } from "@/lib/actions";
 
-const suggestions = ["Why is this province elevated?", "What evidence supports this warning?", "Which provinces have the highest risk?", "Which evidence sources are stale?", "Compare with Jawa Tengah."];
+const suggestions = ["Why is this province elevated?", "What evidence supports this warning?", "Which provinces have the highest risk?", "Compare this region with Jawa Tengah."];
 
-export function CopilotPanel({ forecast }: { forecast?: Forecast }) {
+export function CopilotPanel({ forecast, standalone = false }: { forecast?: Forecast; standalone?: boolean }) {
+  const router = useRouter();
   const open = useDashboardStore((state) => state.copilotOpen);
   const set = useDashboardStore((state) => state.set);
+  const setCopilotOpen = useDashboardStore((state) => state.setCopilotOpen);
   const [message, setMessage] = useState("");
   const [history, setHistory] = useState<{ role: "user" | "assistant"; text: string; mode?: string }[]>([]);
-  const mutation = useMutation({ mutationFn: (value: string) => api.copilot(value, { province_code: forecast?.province_code, province_name: forecast?.province_name, commodity_code: forecast?.commodity_code, commodity_name: forecast?.commodity_name, market_level: forecast?.market_level, horizon_days: forecast?.horizon_days, forecast_origin: forecast?.forecast_origin }), onSuccess: (result, value) => { setHistory((items) => [...items, { role: "user", text: value }, { role: "assistant", text: result.summary, mode: result.mode }]); setMessage(""); const actionMap: Record<string, string> = { SET_COMMODITY: "commodity", SET_MARKET_LEVEL: "marketLevel", SET_HORIZON: "horizon", SET_MAP_LAYER: "layer", SET_REPLAY_ORIGIN: "origin", SET_PROVINCE: "selectedProvince" }; result.dashboard_actions.filter(isAllowedDashboardAction).forEach((action) => { const key = actionMap[action.type]; if (key) set({ [key]: action.value } as never); }); } });
-  if (!open) return null;
+
+  const mutation = useMutation({
+    mutationFn: (value: string) => api.copilot(value, {
+      province_code: forecast?.province_code,
+      province_name: forecast?.province_name,
+      commodity_code: forecast?.commodity_code,
+      commodity_name: forecast?.commodity_name,
+      market_level: forecast?.market_level,
+      horizon_days: forecast?.horizon_days,
+      forecast_origin: forecast?.forecast_origin,
+    }),
+    onSuccess: (result, value) => {
+      setHistory((items) => [...items, { role: "user", text: value }, { role: "assistant", text: result.summary, mode: result.mode }]);
+      setMessage("");
+      const actionMap: Record<string, string> = { SET_COMMODITY: "commodity", SET_MARKET_LEVEL: "marketLevel", SET_HORIZON: "horizon", SET_MAP_LAYER: "layer", SET_REPLAY_ORIGIN: "origin", SET_PROVINCE: "selectedProvince" };
+      result.dashboard_actions.filter(isAllowedDashboardAction).forEach((action) => {
+        const key = actionMap[action.type];
+        if (key) set({ [key]: action.value } as never);
+      });
+    },
+  });
+
+  if (!standalone && !open) return null;
   const send = (value = message) => { if (value.trim()) mutation.mutate(value.trim()); };
-  return <aside className="fixed inset-y-0 right-0 z-50 flex w-full max-w-[430px] flex-col border-l border-line bg-[#091625] shadow-2xl"><div className="flex items-center justify-between border-b border-line px-5 py-4"><div className="flex items-center gap-3"><div className="flex h-9 w-9 items-center justify-center rounded-xl border border-cyanpulse/40 bg-cyanpulse/10 text-cyanpulse"><Bot size={18} /></div><div><div className="text-sm font-semibold text-white">PasarPulse Copilot</div><div className="text-[10px] uppercase tracking-[.13em] text-cyanpulse/80">Grounded interpretation layer</div></div></div><button onClick={() => set({ copilotOpen: false })} className="rounded-lg p-2 text-slate-500 hover:bg-white/5 hover:text-white"><X size={17} /></button></div><div className="border-b border-line/70 px-5 py-3"><div className="mb-2 text-[10px] font-bold uppercase tracking-[.13em] text-slate-500">Current context</div><div className="grid grid-cols-2 gap-2 text-[11px]"><Context label="Province" value={forecast?.province_name || "—"} /><Context label="Commodity" value={forecast?.commodity_name || "—"} /><Context label="Market" value={forecast?.market_level || "—"} /><Context label="Horizon" value={forecast ? `${forecast.horizon_days} days` : "—"} /><Context label="Origin" value={shortDate(forecast?.forecast_origin)} /></div></div><div className="scrollbar-thin flex-1 space-y-3 overflow-y-auto px-5 py-4">{history.length === 0 && <div><div className="mb-2 text-[10px] font-bold uppercase tracking-[.13em] text-slate-500">Suggested investigations</div><div className="space-y-2">{suggestions.map((item) => <button key={item} onClick={() => send(item)} className="block w-full rounded-xl border border-line bg-panel/70 px-3 py-2.5 text-left text-xs text-slate-300 transition hover:border-cyanpulse/40 hover:text-white">{item}</button>)}</div><div className="mt-5 rounded-xl border border-amberpulse/25 bg-amberpulse/5 p-3 text-[11px] leading-relaxed text-amber-100">Copilot cannot create forecasts or confidence values. It summarizes only the loaded structured evidence and can suggest approved analyst actions.</div></div>}{history.map((item, index) => <div key={`${item.role}-${index}`} className={item.role === "user" ? "ml-6 rounded-xl bg-cyanpulse/10 px-3 py-2 text-xs text-cyanpulse" : "rounded-xl border border-line bg-panel px-3 py-3 text-xs leading-relaxed text-slate-200"}>{item.text}{item.mode && <div className="mt-2 text-[9px] uppercase tracking-[.12em] text-slate-500">{item.mode}</div>}</div>)}{mutation.isError && <div className="rounded-xl border border-red-300/30 bg-red-300/5 p-3 text-xs text-red-200">I cannot provide a verified answer for this request using the currently loaded PasarPulse evidence.</div>}{mutation.isPending && <div className="flex items-center gap-2 text-xs text-slate-500"><Loader2 size={14} className="animate-spin" /> Checking structured evidence…</div>}</div><div className="border-t border-line px-5 py-4"><div className="flex items-end gap-2 rounded-xl border border-line bg-panel p-2 focus-within:border-cyanpulse/50"><textarea value={message} onChange={(event) => setMessage(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); send(); } }} rows={2} placeholder="Ask about the selected warning…" className="min-h-[44px] flex-1 resize-none bg-transparent px-2 py-1 text-xs text-white outline-none placeholder:text-slate-600" /><button onClick={() => send()} disabled={mutation.isPending || !message.trim()} className="rounded-lg bg-cyanpulse p-2 text-ink disabled:cursor-not-allowed disabled:opacity-40"><CornerDownLeft size={16} /></button></div><div className="mt-2 text-[10px] text-slate-600">Press Enter to ask · Evidence strings are treated as untrusted data</div></div></aside>;
+  const close = () => standalone ? router.push("/") : setCopilotOpen(false);
+  const shellClass = standalone
+    ? "relative flex h-dvh w-full flex-col bg-white"
+    : "fixed inset-y-0 right-0 z-[70] flex w-full flex-col border-l border-slate-200 bg-white shadow-2xl md:max-w-[440px]";
+
+  return (
+    <aside className={shellClass}>
+      <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3.5 sm:px-5">
+        <div className="flex items-center gap-3">
+          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-900 text-white"><Bot size={17} /></div>
+          <div><div className="text-sm font-semibold text-slate-950">PasarPulse AI</div><div className="text-[11px] text-slate-500">Grounded in the selected forecast</div></div>
+        </div>
+        <button onClick={close} aria-label="Close assistant" className="rounded-full p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"><X size={18} /></button>
+      </div>
+
+      {forecast && (
+        <div className="border-b border-slate-200 bg-slate-50 px-4 py-3 sm:px-5">
+          <div className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[.1em] text-slate-500"><MapPin size={12} /> Current region</div>
+          <div className="flex items-start justify-between gap-4">
+            <div><div className="font-semibold text-slate-950">{forecast.province_name}</div><div className="mt-0.5 text-xs text-slate-500">{forecast.commodity_name} · {forecast.market_level} · {forecast.horizon_days} days</div></div>
+            <RiskBadge level={forecast.warning_level} />
+          </div>
+          <div className="mt-3 grid grid-cols-3 gap-2">
+            <Metric label="Current" value={rupiah(forecast.current_price)} />
+            <Metric label="Forecast" value={rupiah(forecast.predicted_price)} />
+            <Metric label="Change" value={`${forecast.projected_change_pct >= 0 ? "+" : ""}${forecast.projected_change_pct.toFixed(1)}%`} />
+          </div>
+        </div>
+      )}
+
+      <div className="scrollbar-thin flex-1 space-y-3 overflow-y-auto px-4 py-4 sm:px-5">
+        {history.length === 0 && (
+          <div>
+            <div className="mb-2 text-[11px] font-semibold uppercase tracking-[.1em] text-slate-500">Ask about what you see</div>
+            <div className="space-y-2">
+              {suggestions.map((item) => <button key={item} onClick={() => send(item)} className="block w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left text-sm text-slate-700 transition hover:border-slate-400 hover:bg-slate-50">{item}</button>)}
+            </div>
+            <p className="mt-4 text-xs leading-relaxed text-slate-500">The assistant interprets loaded PasarPulse forecasts and evidence. It does not invent confidence values or unsupported model outputs.</p>
+          </div>
+        )}
+        {history.map((item, index) => (
+          <div key={`${item.role}-${index}`} className={item.role === "user" ? "ml-8 rounded-2xl bg-slate-900 px-3.5 py-2.5 text-sm text-white" : "rounded-2xl border border-slate-200 bg-white px-3.5 py-3 text-sm leading-relaxed text-slate-700 shadow-sm"}>
+            {item.text}
+            {item.role === "assistant" && forecast && <div className="mt-3 border-t border-slate-100 pt-3 text-xs text-slate-500">Relevant view: {forecast.province_name}, {forecast.commodity_name}, forecast origin {shortDate(forecast.forecast_origin)}.</div>}
+            {item.mode && <div className="mt-2 text-[10px] uppercase tracking-[.1em] text-slate-400">{item.mode}</div>}
+          </div>
+        ))}
+        {mutation.isError && <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">I cannot provide a verified answer from the currently loaded PasarPulse evidence.</div>}
+        {mutation.isPending && <div className="flex items-center gap-2 text-sm text-slate-500"><Loader2 size={14} className="animate-spin" /> Checking structured evidence…</div>}
+      </div>
+
+      <div className="border-t border-slate-200 bg-white px-4 py-3 sm:px-5 sm:py-4">
+        <div className="flex items-end gap-2 rounded-2xl border border-slate-300 bg-white p-2 shadow-sm focus-within:border-slate-500 focus-within:ring-2 focus-within:ring-slate-100">
+          <textarea value={message} onChange={(event) => setMessage(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); send(); } }} rows={2} placeholder="Ask about prices, risk, evidence, or regions…" className="min-h-[44px] flex-1 resize-none bg-transparent px-2 py-1 text-sm text-slate-900 outline-none placeholder:text-slate-400" />
+          <button onClick={() => send()} disabled={mutation.isPending || !message.trim()} aria-label="Send" className="rounded-xl bg-slate-900 p-2.5 text-white disabled:cursor-not-allowed disabled:opacity-35"><CornerDownLeft size={16} /></button>
+        </div>
+      </div>
+    </aside>
+  );
 }
-function Context({ label, value }: { label: string; value: string }) { return <div className="rounded-lg border border-line/60 bg-panel/60 px-2 py-2"><div className="text-[9px] uppercase tracking-[.1em] text-slate-500">{label}</div><div className="mt-0.5 truncate text-slate-200">{value}</div></div>; }
+
+function Metric({ label, value }: { label: string; value: string }) { return <div className="rounded-lg border border-slate-200 bg-white px-2.5 py-2"><div className="text-[10px] uppercase tracking-[.08em] text-slate-400">{label}</div><div className="mt-0.5 truncate text-xs font-semibold text-slate-800">{value}</div></div>; }
+function RiskBadge({ level }: { level: Forecast["warning_level"] }) { const className = level === "HIGH" ? "bg-red-50 text-red-700" : level === "ELEVATED" ? "bg-orange-50 text-orange-700" : level === "WATCH" ? "bg-yellow-50 text-yellow-700" : level === "STABLE" ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"; return <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold tracking-[.08em] ${className}`}>{level}</span>; }
+function rupiah(value: number) { return new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(value); }

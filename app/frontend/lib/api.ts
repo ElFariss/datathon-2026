@@ -1,4 +1,4 @@
-import type { Alert, Benchmark, CopilotResult, Evidence, Forecast, GeoJson, Metadata } from "./types";
+import type { Alert, AuditedXaiSample, Benchmark, CopilotResult, Evidence, Forecast, ForecastXai, GeoJson, Metadata } from "./types";
 
 // Keep browser requests same-origin so the dashboard works over WireGuard.
 // Next.js rewrites /api/* to the internal FastAPI service.
@@ -21,6 +21,8 @@ export const api = {
   alerts: (params: Record<string, string | number | undefined | null> = {}) => get<Alert[]>(`/alerts?${query(params)}`),
   provinces: (params: Record<string, string | number | undefined | null> = {}) => get<GeoJson>(`/provinces?${query(params)}`),
   evidence: (id: string) => get<Evidence>(`/evidence/${encodeURIComponent(id)}`),
+  auditedXaiSamples: () => get<AuditedXaiSample[]>("/xai/audited-samples"),
+  forecastXai: (id: string) => get<ForecastXai>(`/xai/forecasts/${encodeURIComponent(id)}`),
   benchmarks: () => get<{ rows: Benchmark[]; headline_rows: Benchmark[]; excluded_rows: Benchmark[]; note: string }>("/benchmarks"),
   copilot: async (message: string, context: unknown) => { const response = await fetch(`${API_URL}/copilot/query`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message, context }) }); if (!response.ok) throw await responseError(response); return response.json() as Promise<CopilotResult>; },
 };

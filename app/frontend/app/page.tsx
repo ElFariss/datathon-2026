@@ -6,7 +6,7 @@ import { Bell, CalendarDays, ChevronLeft, ChevronRight, Menu, MessageCircle, Sea
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
-import type { Alert, Forecast, Metadata } from "@/lib/types";
+import type { Alert, Forecast, ForecastXai, Metadata } from "@/lib/types";
 import { useDashboardStore } from "@/stores/dashboard";
 import { FilterBar } from "@/components/filters/FilterBar";
 import { CopilotPanel } from "@/components/copilot/CopilotPanel";
@@ -184,6 +184,7 @@ function AlertRow({ alert, index, onClick }: { alert: Alert; index: number; onCl
 }
 
 function RegionCard({ forecast, onClose }: { forecast: Forecast; onClose: () => void }) {
+  const forecastXai = useQuery({ queryKey: ["forecast-xai", forecast.forecast_id], queryFn: () => api.forecastXai(forecast.forecast_id), retry: false });
   return (
     <div className="absolute bottom-20 left-3 right-3 z-30 rounded-2xl border border-slate-200 bg-white/95 p-4 shadow-xl backdrop-blur sm:bottom-20 sm:left-auto sm:right-5 sm:w-[350px]">
       <div className="flex items-start justify-between gap-3">
@@ -196,7 +197,17 @@ function RegionCard({ forecast, onClose }: { forecast: Forecast; onClose: () => 
         <Stat label="Change" value={signedPct(forecast.projected_change_pct)} />
       </div>
       <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3 text-[11px] text-slate-500"><span>Target {dateLabel(forecast.target_date)}</span><span>{forecast.evidence_status.replaceAll("_", " ").toLowerCase()}</span></div>
+      {forecastXai.data && <ForecastXaiCard xai={forecastXai.data} />}
     </div>
+  );
+}
+
+function ForecastXaiCard({ xai }: { xai: ForecastXai }) {
+  return (
+    <section className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-2.5">
+      <div className="mb-1.5 text-[9px] font-semibold uppercase tracking-[.08em] text-slate-500">XAI analysis · top 5 factors</div>
+      <ol className="space-y-1">{xai.drivers.map((driver) => <li key={driver.rank} className="flex items-center justify-between gap-3 text-[10px]"><span className="min-w-0 truncate text-slate-600"><span className="mr-1 text-slate-400">{driver.rank}.</span>{featureLabel(driver.feature)}</span><span className={`shrink-0 font-mono ${driver.contribution_logratio >= 0 ? "text-emerald-700" : "text-rose-700"}`}>{signedContribution(driver.contribution_logratio)}</span></li>)}</ol>
+    </section>
   );
 }
 
@@ -246,6 +257,8 @@ function RiskBadge({ level }: { level: Forecast["warning_level"] }) {
 function Stat({ label, value }: { label: string; value: string }) { return <div className="rounded-xl bg-slate-50 px-2.5 py-2"><div className="text-[9px] font-semibold uppercase tracking-[.08em] text-slate-400">{label}</div><div className="mt-1 truncate text-xs font-bold text-slate-800">{value}</div></div>; }
 function rupiah(value: number) { return new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0, notation: value >= 100000 ? "compact" : "standard" }).format(value); }
 function signedPct(value: number) { return `${value >= 0 ? "+" : ""}${value.toFixed(1)}%`; }
+function signedContribution(value: number) { return `${value >= 0 ? "+" : ""}${value.toFixed(4)}`; }
+function featureLabel(value: string) { return value.replaceAll("_", " "); }
 function parseDay(value: string) { const [year, month, day] = value.split("-").map(Number); return new Date(Date.UTC(year || 1970, (month || 1) - 1, day || 1)); }
 function dateLabel(value: string) { if (!value) return "Select date"; return new Intl.DateTimeFormat("en", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" }).format(parseDay(value.slice(0, 10))); }
 function Loading() { return <div className="flex h-dvh items-center justify-center bg-white text-sm text-slate-500">Loading PasarPulse map…</div>; }

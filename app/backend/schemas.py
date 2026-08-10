@@ -86,6 +86,37 @@ class EvidenceResponse(BaseModel):
     model_modalities: list[str] = Field(default_factory=list)
 
 
+class XaiDriver(BaseModel):
+    rank: int
+    feature: str
+    feature_value: str | float | int | None = None
+    contribution_logratio: float
+
+
+class AuditedXaiSample(BaseModel):
+    """A saved, held-out LightGBM explanation; not an attribution for replay rows."""
+
+    case_id: str
+    selection_rule: str
+    model: str
+    horizon_days: int
+    forecast_origin: str
+    province_name: str
+    commodity_name: str
+    market_level: str
+    drivers: list[XaiDriver]
+
+
+class ForecastXai(BaseModel):
+    """Native LightGBM prediction drivers for one deployed replay forecast."""
+
+    forecast_id: str
+    model: str
+    horizon_days: int
+    forecast_origin: str
+    drivers: list[XaiDriver]
+
+
 class AlertRecord(ForecastRecord):
     alert_id: str
     priority: int

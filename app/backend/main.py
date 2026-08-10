@@ -12,6 +12,8 @@ from .config import APP_NAME, APP_SUBTITLE, LLM_API_KEY, REPO_ROOT, THRESHOLDS
 from .reasoning.service import CopilotError, CopilotService
 from .schemas import (
     AlertRecord,
+    AuditedXaiSample,
+    ForecastXai,
     CopilotQuery,
     CopilotResponse,
     ForecastRecord,
@@ -19,7 +21,7 @@ from .schemas import (
     HealthResponse,
     ProvinceList,
 )
-from .services.artifacts import ArtifactValidationError, ForecastStore
+from .services.artifacts import ArtifactValidationError, ForecastStore, load_audited_xai_samples, load_forecast_xai
 from .services.benchmarks import load_benchmarks
 
 
@@ -191,6 +193,23 @@ def evidence(forecast_id: str) -> dict[str, Any]:
     if store.row_by_id(forecast_id) is None:
         raise HTTPException(status_code=404, detail="Evidence unavailable for this forecast ID.")
     return _dump(store.evidence_for(forecast_id))
+
+
+@app.get("/xai/audited-samples", response_model=list[AuditedXaiSample])
+def audited_xai_samples() -> list[AuditedXaiSample]:
+    """Saved held-out attribution samples, intentionally separate from replay rows."""
+
+    return load_audited_xai_samples()
+
+
+@app.get("/xai/forecasts/{forecast_id}", response_model=ForecastXai)
+def forecast_xai(forecast_id: str) -> ForecastXai:
+    if store.row_by_id(forecast_id) is None:
+        raise HTTPException(status_code=404, detail="Forecast snapshot unavailable for this forecast ID.")
+    explanation = load_forecast_xai(forecast_id)
+    if explanation is None:
+        raise HTTPException(status_code=404, detail="Verified XAI is not available for this forecast yet.")
+    return explanation
 
 
 @app.get("/benchmarks")

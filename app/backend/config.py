@@ -44,6 +44,12 @@ GEOGRAPHY_PATH = _env_path(
 MANIFEST_PATH = _env_path(
     "PASARPULSE_MANIFEST_PATH", REPO_ROOT / "demo_data" / "manifests" / "forecast_manifest.json"
 )
+XAI_CASE_TOP5_PATH = _env_path(
+    "PASARPULSE_XAI_CASE_TOP5_PATH", REPO_ROOT / "results" / "xai_validation" / "xai_case_top5.csv"
+)
+XAI_FORECAST_TOP5_PATH = _env_path(
+    "PASARPULSE_XAI_FORECAST_TOP5_PATH", REPO_ROOT / "results" / "dashboard_xai" / "forecast_top5.csv"
+)
 
 MODE = os.getenv("PASARPULSE_MODE", "auto").strip().lower()
 LLM_API_KEY = os.getenv("PASARPULSE_LLM_API_KEY", "").strip()

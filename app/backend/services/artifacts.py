@@ -23,6 +23,8 @@ from ..config import (
     SCHEMA_VERSION,
     SUPPORTED_HORIZONS,
     THRESHOLDS,
+    XAI_CASE_TOP5_PATH,
+    XAI_FORECAST_TOP5_PATH,
 )
 from ..rules import classify_warning, projected_change_pct, warning_rank
 from ..schemas import (
@@ -30,6 +32,9 @@ from ..schemas import (
     EvidenceResponse,
     ForecastRecord,
     HistoricalEvaluation,
+    AuditedXaiSample,
+    ForecastXai,
+    XaiDriver,
 )
 
 
@@ -53,6 +58,97 @@ def _json_load(path: Path, fallback: Any) -> Any:
         return json.loads(path.read_text(encoding="utf-8")) if path.exists() else fallback
     except (OSError, json.JSONDecodeError):
         return fallback
+
+
+def load_audited_xai_samples(path: Path = XAI_CASE_TOP5_PATH) -> list[AuditedXaiSample]:
+    """Load saved held-out native-LightGBM samples without attributing replay rows."""
+
+    required = {
+        "case_id", "model", "horizon_days", "rank", "feature", "feature_value",
+        "contribution_logratio", "province_name", "commodity_name", "market_level", "date",
+    }
+    try:
+        frame = pd.read_csv(path)
+    except (OSError, ValueError, pd.errors.ParserError):
+        return []
+    if required - set(frame.columns):
+        return []
+
+    manifest = _json_load(path.with_name("xai_run_manifest.json"), {})
+    selection_rule = str(manifest.get("selection_rule", "Held-out native LightGBM attribution sample."))
+    samples: list[AuditedXaiSample] = []
+    for case_id, group in frame.groupby("case_id", sort=False):
+        ranked = group.sort_values("rank").head(5)
+        first = ranked.iloc[0]
+        try:
+            drivers = [
+                XaiDriver(
+                    rank=int(row["rank"]),
+                    feature=str(row["feature"]),
+                    feature_value=row["feature_value"],
+                    contribution_logratio=float(row["contribution_logratio"]),
+                )
+                for _, row in ranked.iterrows()
+            ]
+            samples.append(
+                AuditedXaiSample(
+                    case_id=str(case_id),
+                    selection_rule=selection_rule,
+                    model=str(first["model"]),
+                    horizon_days=int(first["horizon_days"]),
+                    forecast_origin=str(first["date"]),
+                    province_name=str(first["province_name"]),
+                    commodity_name=str(first["commodity_name"]),
+                    market_level=str(first["market_level"]),
+                    drivers=drivers,
+                )
+            )
+        except (TypeError, ValueError):
+            continue
+    return samples
+
+
+def load_forecast_xai(forecast_id: str, path: Path = XAI_FORECAST_TOP5_PATH) -> ForecastXai | None:
+    """Load a verified native contribution set for one replay forecast only."""
+
+    required = {
+        "forecast_id", "rank", "feature", "feature_value", "contribution_logratio",
+        "model", "horizon_days", "forecast_origin",
+    }
+    try:
+        frame = pd.read_csv(path)
+    except (OSError, ValueError, pd.errors.ParserError):
+        return None
+    if required - set(frame.columns):
+        return None
+    rows = frame.loc[frame["forecast_id"].astype(str).eq(forecast_id)].sort_values("rank")
+    if len(rows) != 5 or rows["rank"].tolist() != [1, 2, 3, 4, 5]:
+        return None
+    forbidden_names = {
+        "target_price", "target_logratio", "target_scaled_delta", "target_delta", "threshold_exceeded",
+    }
+    if rows["feature"].astype(str).isin(forbidden_names).any() or rows["feature"].astype(str).str.startswith("future_").any():
+        return None
+    first = rows.iloc[0]
+    try:
+        drivers = [
+            XaiDriver(
+                rank=int(row["rank"]),
+                feature=str(row["feature"]),
+                feature_value=row["feature_value"],
+                contribution_logratio=float(row["contribution_logratio"]),
+            )
+            for _, row in rows.iterrows()
+        ]
+        return ForecastXai(
+            forecast_id=forecast_id,
+            model=str(first["model"]),
+            horizon_days=int(first["horizon_days"]),
+            forecast_origin=str(first["forecast_origin"]),
+            drivers=drivers,
+        )
+    except (TypeError, ValueError):
+        return None
 
 
 @dataclass(frozen=True)

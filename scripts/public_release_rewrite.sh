@@ -43,16 +43,18 @@ regex:(?i)Authorization\s*:\s*token\s+[0-9a-f]{16,}==>Authorization: token [REDA
 regex:(?i)token\s*=\s*['\"][0-9a-f]{16,}['\"]==>REDACTED_SECRET_ASSIGNMENT
 regex:(?i)(api[_-]?key|secret[_-]?key|access[_-]?token|auth[_-]?token|password|passwd|token)\s*[:=]\s*['\"][^'\"\r\n]{16,}['\"]==>REDACTED_SECRET_ASSIGNMENT
 regex:(?i)([?&]token=)[A-Za-z0-9._~-]{16,}==>token=[REDACTED_REVOKED_CREDENTIAL]
-regex:https://node[0-9]+-ai-hub\.ub\.ac\.id/user/[^/'\"[:space:]]+/==>https://private-jupyter.invalid/user/redacted/
-regex:node[0-9]+-ai-hub\.ub\.ac\.id/user/[^/'\"[:space:]]+/==>private-jupyter.invalid/user/redacted/
-regex:/home/[^/[:space:]]+/<PROJECT_ROOT>==><PROJECT_ROOT>
-regex:/home/[^/[:space:]]+/adit/datathon-semi/==><PRIVATE_WORKSPACE>/
+regex:https://node[0-9]+-ai-hub\.ub\.ac\.id/user/[^/'\"\s]+/==>https://private-jupyter.invalid/user/redacted/
+regex:node[0-9]+-ai-hub\.ub\.ac\.id/user/[^/'\"\s]+/==>private-jupyter.invalid/user/redacted/
+regex:/home/[^/\s]+/<PROJECT_ROOT>==><PROJECT_ROOT>
+regex:/home/[^/\s]+/adit/datathon-semi/==><PRIVATE_WORKSPACE>/
 regex:nafisnaufal[0-9]+==><REDACTED_USER>
 regex:<PROJECT_ROOT>==><PROJECT_ROOT>
 EOF
 
 # Remove the one-time bootstrap/import machinery entirely and redact private
-# values everywhere else, including notebooks and generated manifests.
+# values everywhere else, including notebooks and generated manifests. The
+# three provenance Parquet manifests below embed absolute source paths inside
+# compressed binary metadata; their CSV equivalents remain in the repository.
 git filter-repo --force \
   --replace-text /tmp/public-release-replacements.txt \
   --path .github/workflows/import-pasarpulse.yml \
@@ -60,6 +62,9 @@ git filter-repo --force \
   --path .import-pasarpulse-trigger \
   --path .github/workflows/public-release-preflight.yml \
   --path .github/workflows/public-release-rewrite.yml \
+  --path data/processed/pihps_revision_audit.parquet \
+  --path data/processed/pihps_snapshot_manifest.parquet \
+  --path data/processed/sp2kp_resource_manifest.parquet \
   --invert-paths
 
 python scripts/public_release_scan.py --history
@@ -80,15 +85,17 @@ if [[ "$mode" == "--dry-run" ]]; then
   exit 0
 fi
 
-# git-filter-repo deliberately removes origin. Restore it without printing the
-# token, then update each branch only if its remote SHA is still exactly the one
-# captured before the rewrite. This aborts instead of clobbering concurrent work.
+# git-filter-repo deliberately removes origin. Restore a credential-free URL
+# and authenticate pushes through an HTTP header instead of embedding a token in
+# the URL or writing it into repository history.
 git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+auth_header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
 
 while read -r branch old_sha; do
   [[ -z "${branch:-}" ]] && continue
   new_sha="$(git rev-parse "refs/heads/$branch")"
-  git push origin "$new_sha:refs/heads/$branch" \
+  git -c http.https://github.com/.extraheader="$auth_header" push origin \
+    "$new_sha:refs/heads/$branch" \
     "--force-with-lease=refs/heads/$branch:$old_sha"
 done < /tmp/public-release-before-branches.txt
 
@@ -96,9 +103,12 @@ while read -r tag old_sha; do
   [[ -z "${tag:-}" ]] && continue
   if git show-ref --verify --quiet "refs/tags/$tag"; then
     new_sha="$(git rev-parse "refs/tags/$tag")"
-    git push origin "$new_sha:refs/tags/$tag" \
+    git -c http.https://github.com/.extraheader="$auth_header" push origin \
+      "$new_sha:refs/tags/$tag" \
       "--force-with-lease=refs/tags/$tag:$old_sha"
   fi
 done < /tmp/public-release-before-tags.txt
+
+unset auth_header
 
 echo "Sanitized history pushed with force-with-lease. Repository visibility was not changed."

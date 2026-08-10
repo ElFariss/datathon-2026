@@ -51,6 +51,7 @@ SAFE_LITERAL_MARKERS = (
 SAFE_URL_TEMPLATE_MARKERS = (
     b"${",
     b"$GITHUB_",
+    b"GITHUB_TOKEN",
     b"{{",
     b"%s",
     b"<token>",
@@ -100,7 +101,6 @@ def _scan_bytes(payload: bytes) -> list[str]:
         value = match.group(2).strip().lower()
         if any(marker in value for marker in SAFE_LITERAL_MARKERS):
             continue
-        # Environment lookups and indexing expressions are not literal secrets.
         if b"getenv" in value or b"process.env" in value or b"settings[" in value or b"os.environ" in value:
             continue
         hits.append("literal-secret-assignment")

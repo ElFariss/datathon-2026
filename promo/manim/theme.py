@@ -18,9 +18,30 @@ VIOLET = "#7C3AED"
 
 FONT = "DejaVu Sans"
 
+# Some scene layouts intentionally use an illustrative product-state mockup when the
+# exact replay row is not checked into the repository. Never let those placeholders
+# render as if they were validated model outputs.
+_ILLUSTRATIVE_COPY = {
+    "Jawa Timur": "Illustrative Province",
+    "Rp 51.4k": "Rp —",
+    "Rp 60.3k": "Rp —",
+    "Rp 60.3k/kg": "Rp — / kg",
+    "+17.3%": "projected ↑",
+    "+17.3% projected": "illustrative movement",
+    "Cabai Rawit • +17.3% projected": "Cabai Rawit • illustrative movement",
+    "Why is Jawa Timur elevated?": "Why is this region elevated?",
+    "Projected price rises ~17% over 7 days.": "Illustrative 7-day movement is elevated.",
+    "Sumatera Barat": "Example Province B",
+    "+13.1%": "projected ↑",
+    "Sulawesi Selatan": "Example Province C",
+    "+9.6%": "projected ↑",
+}
+
 
 def text(s, size=32, color=INK, weight=NORMAL):
-    return Text(str(s), font=FONT, font_size=size, color=color, weight=weight)
+    raw = str(s)
+    safe = _ILLUSTRATIVE_COPY.get(raw, raw)
+    return Text(safe, font=FONT, font_size=size, color=color, weight=weight)
 
 
 def label(s, size=20, color=MUTED):

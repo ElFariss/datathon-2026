@@ -25,16 +25,19 @@ _ILLUSTRATIVE_COPY = {
     "Jawa Timur": "Illustrative Province",
     "Rp 51.4k": "Rp —",
     "Rp 60.3k": "Rp —",
+    "Rp51.4k": "Rp —",
+    "Rp60.3k": "Rp —",
     "Rp 60.3k/kg": "Rp — / kg",
-    "+17.3%": "projected ↑",
+    "+17.3%": "↑",
     "+17.3% projected": "illustrative movement",
     "Cabai Rawit • +17.3% projected": "Cabai Rawit • illustrative movement",
     "Why is Jawa Timur elevated?": "Why is this region elevated?",
     "Projected price rises ~17% over 7 days.": "Illustrative 7-day movement is elevated.",
+    "Target 05 Aug 2026 • evidence available": "Illustrative target • evidence available",
     "Sumatera Barat": "Example Province B",
-    "+13.1%": "projected ↑",
+    "+13.1%": "↑",
     "Sulawesi Selatan": "Example Province C",
-    "+9.6%": "projected ↑",
+    "+9.6%": "↑",
 }
 
 
@@ -143,11 +146,12 @@ def metric_card(kicker, value, foot, accent=BLUE, width=3.1):
     box = card(width, 1.45)
     stripe = RoundedRectangle(width=0.08, height=1.05, corner_radius=0.04).set_fill(accent,1).set_stroke(accent,0)
     stripe.move_to(box.get_left()+0.18*RIGHT)
-    k = label(kicker.upper(), size=15, color=MUTED)
-    v = text(value, size=32, color=INK, weight=BOLD)
-    f = text(foot, size=15, color=MUTED)
-    g = VGroup(k,v,f).arrange(DOWN, aligned_edge=LEFT, buff=0.08)
-    g.move_to(box).shift(0.15*RIGHT)
+    small = width < 1.5
+    k = label(kicker.upper(), size=11 if small else 15, color=MUTED)
+    v = text(value, size=20 if small else 32, color=INK, weight=BOLD)
+    f = text(foot, size=11 if small else 15, color=MUTED)
+    g = VGroup(k,v,f).arrange(DOWN, aligned_edge=LEFT, buff=0.06 if small else 0.08)
+    g.move_to(box).shift((0.08 if small else 0.15)*RIGHT)
     return VGroup(box,stripe,g)
 
 

@@ -1,0 +1,108 @@
+name: Render PasarPulse Promos
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'promo/**'
+      - '.github/workflows/render-pasarpulse-promos.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      LIBGL_ALWAYS_SOFTWARE: '1'
+      MESA_GL_VERSION_OVERRIDE: '4.5'
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install system render dependencies
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ffmpeg xvfb mesa-utils libgl1-mesa-dri libglx-mesa0 libegl1 \
+            libglu1-mesa libgles2 libpango-1.0-0 libcairo2 pkg-config \
+            fonts-dejavu-core
+
+      - name: Install upstream 3b1b ManimGL
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip wheel setuptools
+          python -m pip install 'git+https://github.com/3b1b/manim.git'
+          manimgl --version
+
+      - name: Static validation
+        shell: bash
+        run: |
+          python -m py_compile \
+            promo/manim/theme.py \
+            promo/manim/scenes_1_3.py \
+            promo/manim/scenes_4_5.py \
+            promo/manim/audio.py
+          python - <<'PY'
+          import json
+          p=json.load(open('promo/briefs.json'))
+          assert p['visual_mode']=='light-only'
+          assert len(p['videos'])==5
+          assert p['renderer']=='3b1b/ManimGL'
+          print('brief contract: OK')
+          PY
+
+      - name: Render five videos
+        shell: bash
+        run: |
+          chmod +x promo/manim/render_all.sh
+          promo/manim/render_all.sh promo/out
+
+      - name: Validate render outputs
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import subprocess
+          finals=sorted(Path('promo/out/final').glob('*.mp4'))
+          assert len(finals)==5, f'expected 5 mp4s, got {len(finals)}'
+          for f in finals:
+              duration=float(subprocess.check_output([
+                  'ffprobe','-v','error','-show_entries','format=duration',
+                  '-of','default=nk=1:nw=1',str(f)
+              ],text=True).strip())
+              assert duration > 3.0, (f,duration)
+              print(f'{f.name}: {duration:.2f}s')
+          thumbs=sorted(Path('promo/out/thumbnails').glob('*.jpg'))
+          assert len(thumbs)==5, f'expected 5 thumbnails, got {len(thumbs)}'
+          PY
+
+      - name: Package suite
+        shell: bash
+        run: |
+          mkdir -p promo/package/source
+          cp promo/README.md promo/briefs.json promo/package/
+          cp promo/manim/*.py promo/manim/render_all.sh promo/package/source/
+          cp -r promo/out/final promo/out/thumbnails promo/package/
+          cd promo/package
+          zip -r ../PasarPulse-promo-suite.zip .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pasarpulse-promo-suite
+          path: |
+            promo/PasarPulse-promo-suite.zip
+            promo/out/final/*.mp4
+            promo/out/thumbnails/*.jpg
+            promo/briefs.json
+            promo/README.md
+          if-no-files-found: error
+          retention-days: 14

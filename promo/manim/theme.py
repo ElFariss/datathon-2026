@@ -41,7 +41,12 @@ _ILLUSTRATIVE_COPY = {
 def text(s, size=32, color=INK, weight=NORMAL):
     raw = str(s)
     safe = _ILLUSTRATIVE_COPY.get(raw, raw)
-    return Text(safe, font=FONT, font_size=size, color=color, weight=weight)
+    # ManimGL 1.7.2's Text path can preserve the default base color when only
+    # the constructor kwarg is supplied. Force the vectorized glyph color after
+    # construction so light-mode typography is deterministic in CI.
+    t = Text(safe, font=FONT, font_size=size, weight=weight)
+    t.set_color(color)
+    return t
 
 
 def label(s, size=20, color=MUTED):

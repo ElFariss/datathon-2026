@@ -2,6 +2,8 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 OUT="${1:-$HERE/../out}"
+mkdir -p "$OUT"
+OUT="$(cd "$OUT" && pwd)"
 RAW="$OUT/raw"
 FINAL="$OUT/final"
 THUMBS="$OUT/thumbnails"

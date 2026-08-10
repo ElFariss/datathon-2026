@@ -43,6 +43,7 @@ regex:(?i)Authorization\s*:\s*token\s+[0-9a-f]{16,}==>Authorization: token [REDA
 regex:(?i)token\s*=\s*['\"][0-9a-f]{16,}['\"]==>REDACTED_SECRET_ASSIGNMENT
 regex:(?i)(api[_-]?key|secret[_-]?key|access[_-]?token|auth[_-]?token|password|passwd|token)\s*[:=]\s*['\"][^'\"\r\n]{16,}['\"]==>REDACTED_SECRET_ASSIGNMENT
 regex:(?i)([?&]token=)[A-Za-z0-9._~-]{16,}==>token=[REDACTED_REVOKED_CREDENTIAL]
+regex:https://x-access-token:\$\{GITHUB_TOKEN\}@github\.com/==>https://github.com/
 regex:https://node[0-9]+-ai-hub\.ub\.ac\.id/user/[^/'\"\s]+/==>https://private-jupyter.invalid/user/redacted/
 regex:node[0-9]+-ai-hub\.ub\.ac\.id/user/[^/'\"\s]+/==>private-jupyter.invalid/user/redacted/
 regex:/home/[^/\s]+/<PROJECT_ROOT>==><PROJECT_ROOT>

@@ -7,9 +7,11 @@ if [[ "$mode" != "--dry-run" && "$mode" != "--push" ]]; then
   exit 2
 fi
 
+auth_header=""
 if [[ "$mode" == "--push" ]]; then
   : "${GITHUB_TOKEN:?GITHUB_TOKEN is required for --push}"
   : "${GITHUB_REPOSITORY:?GITHUB_REPOSITORY is required for --push}"
+  auth_header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
 fi
 
 command -v git-filter-repo >/dev/null || {
@@ -19,7 +21,12 @@ command -v git-filter-repo >/dev/null || {
 
 # Fetch every public-facing ref before changing anything. Capturing the exact
 # old SHA lets the push phase use force-with-lease instead of a blind force.
-git fetch origin '+refs/heads/*:refs/remotes/origin/*' --tags --force
+if [[ "$mode" == "--push" ]]; then
+  git -c http.https://github.com/.extraheader="$auth_header" fetch origin \
+    '+refs/heads/*:refs/remotes/origin/*' --tags --force
+else
+  git fetch origin '+refs/heads/*:refs/remotes/origin/*' --tags --force
+fi
 
 git for-each-ref --format='%(refname:strip=3) %(objectname)' refs/remotes/origin/ \
   | grep -v '^HEAD ' > /tmp/public-release-before-branches.txt || true
@@ -87,10 +94,8 @@ if [[ "$mode" == "--dry-run" ]]; then
 fi
 
 # git-filter-repo deliberately removes origin. Restore a credential-free URL
-# and authenticate pushes through an HTTP header instead of embedding a token in
-# the URL or writing it into repository history.
+# and authenticate pushes through the ephemeral HTTP header created above.
 git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
-auth_header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
 
 while read -r branch old_sha; do
   [[ -z "${branch:-}" ]] && continue

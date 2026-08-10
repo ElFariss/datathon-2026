@@ -16,4 +16,4 @@ python scripts/public_release_scan.py --history
 
 The command fails on high-confidence provider tokens, private keys, literal secret assignments, private Jupyter infrastructure traces, and credential files accidentally tracked by Git.
 
-If a real credential is ever committed, removing the file in a later commit is not enough. Revoke or rotate the credential first, then rewrite the affected Git history before publishing the repository.
+If a real credential is ever committed, removing the file in a later commit is not enough. Revoke or rotate the credential first, rewrite the affected Git history, verify every reachable branch and tag, and require a clean history scan before publishing the repository.

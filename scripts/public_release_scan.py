@@ -48,6 +48,15 @@ SAFE_LITERAL_MARKERS = (
     b"localhost",
 )
 
+SAFE_URL_TEMPLATE_MARKERS = (
+    b"${",
+    b"$GITHUB_",
+    b"{{",
+    b"%s",
+    b"<token>",
+    b"[redacted]",
+)
+
 FORBIDDEN_EXACT = {
     ".env",
     ".env.local",
@@ -81,8 +90,12 @@ def _forbidden_filename(path: Path) -> bool:
 def _scan_bytes(payload: bytes) -> list[str]:
     hits: list[str] = []
     for name, pattern in HIGH_CONFIDENCE_RULES:
-        if pattern.search(payload):
-            hits.append(name)
+        match = pattern.search(payload)
+        if not match:
+            continue
+        if name == "credential-in-url" and any(marker in match.group(0) for marker in SAFE_URL_TEMPLATE_MARKERS):
+            continue
+        hits.append(name)
     for match in LITERAL_ASSIGNMENT.finditer(payload):
         value = match.group(2).strip().lower()
         if any(marker in value for marker in SAFE_LITERAL_MARKERS):

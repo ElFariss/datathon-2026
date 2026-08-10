@@ -1,0 +1,39 @@
+{
+  "product": "PasarPulse",
+  "visual_mode": "light-only",
+  "resolution": "1920x1080",
+  "fps": 30,
+  "renderer": "3b1b/ManimGL",
+  "videos": [
+    {
+      "file": "01_repo_scan_demo_first.mp4",
+      "source_workflow": "AKCodez/promo-video-skill",
+      "adaptation": "repo scan + brand discovery + Demo First narrative + short feature scenes + research proof + CTA",
+      "manim_role": "all visuals and motion"
+    },
+    {
+      "file": "02_beat_synced_saas_film.mp4",
+      "source_workflow": "noamdorr/saas-product-demo-video",
+      "adaptation": "assets/vibe/beats discipline, 120 BPM scene boundaries, push-through and match-cut zoom vocabulary",
+      "manim_role": "all visuals and motion; synthetic beat track is muxed after rendering"
+    },
+    {
+      "file": "03_url_to_ad_brief.mp4",
+      "source_workflow": "leosssvip-dot/remotion-ad-video-skill",
+      "adaptation": "URL -> explicit ad brief -> poster-scale hook -> one dominant visual -> low-density CTA",
+      "manim_role": "all visuals and motion"
+    },
+    {
+      "file": "04_openscreen_walkthrough.mp4",
+      "source_workflow": "siddharthvaddem/openscreen",
+      "adaptation": "screen-recording grammar with smoothed cursor, click rings, auto-zooms, annotations and UI walkthrough",
+      "manim_role": "dashboard, cursor, zooms, annotations and UI are programmatically animated"
+    },
+    {
+      "file": "05_manim_original_explainer.mp4",
+      "source_workflow": "original",
+      "adaptation": "3Blue1Brown-style explanatory transformation from fragmented signals to time series to chronological origins to national prioritization queue",
+      "manim_role": "native Manim-first concept"
+    }
+  ]
+}

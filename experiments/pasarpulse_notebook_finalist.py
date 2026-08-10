@@ -329,6 +329,111 @@ def fit_catboost(
     return prediction, model, (train_x, test_x, categorical, backend)
 
 
+def summarize_lightgbm_native_contributions(
+    fitted_models: dict,
+    *,
+    top_k: int = 5,
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """Summarise native LightGBM additive feature contributions.
+
+    LightGBM's ``pred_contrib=True`` returns one contribution per input feature
+    plus the expected value.  These values reconstruct the model's raw
+    log-ratio prediction; they are model attributions, not causal effects and
+    not contributions in rupiah space after inverse transformation.
+    """
+    global_rows: list[dict[str, object]] = []
+    local_rows: list[dict[str, object]] = []
+    audit_rows: list[dict[str, object]] = []
+    if top_k < 1:
+        raise ValueError("top_k must be positive")
+
+    for (model_name, horizon, fold_id), entry in sorted(fitted_models.items()):
+        if model_name != "LGBM_LOGRATIO":
+            continue
+        model = entry["model"]
+        _, test_x, _, _ = entry["prep"]
+        feature_names = list(test_x.columns)
+        contribution = np.asarray(model.predict(test_x, pred_contrib=True), dtype=float)
+        expected_columns = len(feature_names) + 1
+        if contribution.ndim != 2 or contribution.shape[1] != expected_columns:
+            raise RuntimeError(
+                "LightGBM contribution output does not match the feature contract"
+            )
+        feature_contribution = contribution[:, :-1]
+        expected_value = contribution[:, -1]
+        raw_prediction = np.asarray(model.predict(test_x), dtype=float)
+        reconstructed = feature_contribution.sum(axis=1) + expected_value
+        max_error = float(np.max(np.abs(raw_prediction - reconstructed)))
+        audit_rows.append(
+            {
+                "model": model_name,
+                "horizon_days": int(horizon),
+                "fold_id": int(fold_id),
+                "rows_explained": int(len(test_x)),
+                "feature_count": int(len(feature_names)),
+                "max_abs_additivity_error": max_error,
+            }
+        )
+
+        mean_abs = np.abs(feature_contribution).mean(axis=0)
+        mean_signed = feature_contribution.mean(axis=0)
+        for feature, abs_value, signed_value in zip(
+            feature_names, mean_abs, mean_signed, strict=True
+        ):
+            global_rows.append(
+                {
+                    "model": model_name,
+                    "horizon_days": int(horizon),
+                    "fold_id": int(fold_id),
+                    "feature": feature,
+                    "mean_abs_contribution_logratio": float(abs_value),
+                    "mean_signed_contribution_logratio": float(signed_value),
+                }
+            )
+
+        identity = entry["test_rows"].reset_index(drop=True)
+        top_count = min(top_k, len(feature_names))
+        for row_index in range(len(test_x)):
+            top_indices = np.argsort(np.abs(feature_contribution[row_index]))[-top_count:][::-1]
+            for rank, feature_index in enumerate(top_indices, start=1):
+                row = {
+                    "model": model_name,
+                    "horizon_days": int(horizon),
+                    "fold_id": int(fold_id),
+                    "rank": rank,
+                    "feature": feature_names[feature_index],
+                    "feature_value": float(test_x.iloc[row_index, feature_index]),
+                    "contribution_logratio": float(
+                        feature_contribution[row_index, feature_index]
+                    ),
+                    "expected_value_logratio": float(expected_value[row_index]),
+                    "raw_prediction_logratio": float(raw_prediction[row_index]),
+                }
+                row.update(identity.iloc[row_index].to_dict())
+                local_rows.append(row)
+
+    global_summary = pd.DataFrame(global_rows)
+    if not global_summary.empty:
+        global_summary = (
+            global_summary.groupby(["model", "horizon_days", "feature"], as_index=False)
+            .agg(
+                mean_abs_contribution_logratio=(
+                    "mean_abs_contribution_logratio", "mean"
+                ),
+                mean_signed_contribution_logratio=(
+                    "mean_signed_contribution_logratio", "mean"
+                ),
+                folds=("fold_id", "nunique"),
+            )
+            .sort_values(
+                ["horizon_days", "mean_abs_contribution_logratio"],
+                ascending=[True, False],
+            )
+            .reset_index(drop=True)
+        )
+    return global_summary, pd.DataFrame(local_rows), pd.DataFrame(audit_rows)
+
+
 def run_finalist_cv(
     frame: pd.DataFrame,
     artifact_dir: Path,
@@ -363,6 +468,18 @@ def run_finalist_cv(
                     "model": model,
                     "prep": prep,
                     "features": features,
+                    "test_rows": test[
+                        [
+                            "series_id",
+                            "province_code",
+                            "province_name",
+                            "commodity_code",
+                            "commodity_name",
+                            "market_level",
+                            "date",
+                            "current_price",
+                        ]
+                    ].reset_index(drop=True),
                 }
                 rows.append(
                     {

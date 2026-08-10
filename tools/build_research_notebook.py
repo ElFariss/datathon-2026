@@ -6,7 +6,7 @@ import nbformat as nbf
 
 
 HERE = Path(__file__).resolve().parents[1]
-TEMPLATE = (
+LEGACY_TEMPLATE = (
     HERE.parent
     / "semi-finals"
     / "pasarpulse_data_bundle_2024-02_to_2026-07"
@@ -14,6 +14,7 @@ TEMPLATE = (
 )
 MODEL_SOURCE = HERE / "experiments" / "pasarpulse_notebook_finalist.py"
 OUTPUT = HERE / "notebooks" / "PasarPulse_A100_Research_Notebook.ipynb"
+TEMPLATE = LEGACY_TEMPLATE if LEGACY_TEMPLATE.exists() else OUTPUT
 
 
 def cell_source(cell) -> str:
@@ -28,12 +29,15 @@ def code(text: str):
     return nbf.v4.new_code_cell(text.strip() + "\n")
 
 
-def replace_cell(cells, marker: str, replacement: str) -> None:
+def replace_cell(cells, marker: str, replacement: str) -> bool:
     for cell in cells:
         if cell.cell_type == "code" and marker in cell_source(cell):
             cell.source = replacement.strip() + "\n"
-            return
-    raise RuntimeError(f"cell marker not found: {marker}")
+            return True
+    # The checked-in notebook may already be a previously generated version
+    # rather than the legacy private template. In that case, keep its matching
+    # cell and continue rebuilding the managed research sections below.
+    return False
 
 
 notebook = nbf.read(TEMPLATE, as_version=4)
@@ -79,7 +83,7 @@ display(pd.Series(EXECUTION_MODES, name="description").to_frame())
 
 replace_cell(
     notebook.cells,
-    'def discover_root(start: Path | None = None) -> Path:',
+    'def discover_root(start=None) -> Path:',
     """
 def discover_root(start=None) -> Path:
     requested = os.environ.get("PASARPULSE_ROOT")
@@ -511,6 +515,38 @@ else:
     print("No ready model dataset found; saved A100 comparison tables are shown below.")
 """
 
+xai_code = """
+# Native LightGBM contributions are available only after this notebook has fit
+# the visible LightGBM models. Saved metrics alone are not valid XAI evidence.
+if FINALIST_MODELS:
+    XAI_GLOBAL, XAI_LOCAL_TOP, XAI_AUDIT = summarize_lightgbm_native_contributions(
+        FINALIST_MODELS, top_k=5
+    )
+    XAI_GLOBAL.to_csv(MODEL_ARTIFACT_DIR / "lightgbm_native_xai_global.csv", index=False)
+    XAI_LOCAL_TOP.to_csv(
+        MODEL_ARTIFACT_DIR / "lightgbm_native_xai_local_top5.csv", index=False
+    )
+    XAI_AUDIT.to_csv(MODEL_ARTIFACT_DIR / "lightgbm_native_xai_audit.csv", index=False)
+    display(XAI_AUDIT)
+    display(
+        XAI_GLOBAL.groupby("horizon_days", group_keys=False)
+        .head(15)
+        .reset_index(drop=True)
+    )
+    print(
+        "Native LightGBM contribution artifacts were written to "
+        f"{MODEL_ARTIFACT_DIR}. Interpret them in raw log-ratio space only."
+    )
+else:
+    XAI_GLOBAL = pd.DataFrame()
+    XAI_LOCAL_TOP = pd.DataFrame()
+    XAI_AUDIT = pd.DataFrame()
+    print(
+        "XAI requires the visible LightGBM finalist models. "
+        "Run training first; saved metrics alone cannot create valid attributions."
+    )
+"""
+
 local_adaptation_code = """
 # Local adaptation is audited after global experts have generated predictions.
 meta_path = first_existing(
@@ -602,7 +638,11 @@ point where each component is introduced.
     md("### 6.3.4 LightGBM expert\n\nThe CPU LightGBM expert fits the log-ratio target with categorical encodings and L1 loss."),
     code(source_slice("def fit_lightgbm", "def fit_catboost")),
     md("### 6.3.5 CatBoost A100 expert\n\nThe CatBoost expert fits the scaled-delta target on GPU when available, with an explicit CPU fallback."),
-    code(source_slice("def fit_catboost", "def run_finalist_cv")),
+    code(
+        source_slice(
+            "def fit_catboost", "def summarize_lightgbm_native_contributions"
+        )
+    ),
     md(
         """
 ## 6.4 Global Combination
@@ -623,6 +663,23 @@ not loaded as a precomputed model score. The larger A100 architecture screen is
 reported separately so its provenance remains clear.
 """
     ),
+    md(
+        """
+### 6.4.3 Native LightGBM XAI
+
+LightGBM's native additive contributions are computed for each held-out
+prediction. Their sum is checked against the model's raw log-ratio score. They
+are post-hoc model attributions, not causal effects, rupiah-space effects,
+commodity-flow evidence, calibrated confidence, or a substitute for the
+missing modalities themselves.
+"""
+    ),
+    code(
+        source_slice(
+            "def summarize_lightgbm_native_contributions", "def run_finalist_cv"
+        )
+    ),
+    code(xai_code),
     md(
         """
 ## 6.5 Local Adaptation

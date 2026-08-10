@@ -7,6 +7,7 @@ FINAL="$OUT/final"
 THUMBS="$OUT/thumbnails"
 mkdir -p "$RAW" "$FINAL" "$THUMBS"
 cd "$HERE"
+export PYTHONPATH="$HERE:${PYTHONPATH:-}"
 export LIBGL_ALWAYS_SOFTWARE=1
 export MESA_GL_VERSION_OVERRIDE=4.5
 BG="#F8FAFC"

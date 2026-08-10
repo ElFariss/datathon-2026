@@ -32,8 +32,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             ffmpeg xvfb mesa-utils libgl1-mesa-dri libglx-mesa0 libegl1 \
-            libglu1-mesa libgles2 libpango-1.0-0 libcairo2 pkg-config \
-            fonts-dejavu-core
+            libglu1-mesa libgles2 libpango-1.0-0 libpango1.0-dev \
+            libcairo2 libcairo2-dev pkg-config fonts-dejavu-core
 
       - name: Install upstream 3b1b ManimGL
         shell: bash

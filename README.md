@@ -1,5 +1,9 @@
 # PasarPulse — Datathon RISTEK UI 2026
 
+<p align="center">
+  <img src="assets/pipeline-overview.gif" alt="PasarPulse Datathon RISTEK UI 2026 Pipeline Overview" width="100%">
+</p>
+
 PasarPulse is an uncertainty-aware early-warning system for high-value horticultural commodity prices.
 
 ## Main notebook
